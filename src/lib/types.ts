@@ -135,7 +135,12 @@ export interface Staff {
   id: string
   merchantId: string
   name: string
+  /** Plain PIN for staff created on this device; empty for staff downloaded from the cloud. */
   pin: string
+  /** SHA-256 of "merchantId:pin", as stored in the cloud. */
+  pinHash?: string
+  /** false once removed. Kept so the removal reaches other devices. */
+  active?: boolean
   /** Role id from the merchant's roles. 'owner' always has every permission. */
   role: string
 }
@@ -218,6 +223,8 @@ export interface OpenOrder {
   openedAt: string
   openedBy: string
   pax?: number
+  /** Changed on this device and not yet uploaded. */
+  dirty?: boolean
 }
 
 export type StaffRole = string
@@ -242,10 +249,28 @@ export interface Till {
   closedBy?: string
   countedCash?: Money
   expectedCash?: Money
+  synced?: boolean
+}
+
+/** How a business on this device is linked to the cloud. */
+export interface CloudLink {
+  brandId: string
+  /** 'device' tablets upload sales but cannot change the menu. */
+  role: 'owner' | 'manager' | 'device'
+  lastSync?: string
+  lastError?: string
+  /** Menu or settings changed here and not yet uploaded (owners and managers only). */
+  catalogDirty?: boolean
+}
+
+export interface CloudState {
+  links: Record<string, CloudLink>
+  /** Open orders paid or cleared here, to mark closed in the cloud. */
+  closedOrders: { id: string; merchantId: string }[]
 }
 
 export interface Db {
-  version: 3
+  version: 4
   merchants: Merchant[]
   categories: Category[]
   products: Product[]
@@ -255,6 +280,7 @@ export interface Db {
   tables: TableDef[]
   openOrders: OpenOrder[]
   tills: Till[]
+  cloud: CloudState
   /** Next receipt number per merchant. */
   counters: Record<string, number>
 }

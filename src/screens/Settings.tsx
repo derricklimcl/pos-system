@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { update, useDb } from '../lib/store'
+import { catalogChange, pendingCount } from '../lib/cloud'
+import { CloudSetup } from './CloudSetup'
+import { supabase } from '../lib/supabase'
 import type { Merchant, PaymentKind, Permission, PresetDiscount, Staff } from '../lib/types'
 import { PERMISSIONS } from '../lib/types'
 import { fmt, parseRM } from '../lib/money'
@@ -9,18 +12,22 @@ import { pinTaken } from '../lib/merchants'
 export function Settings({ merchant }: { merchant: Merchant }) {
   const [f, setF] = useState(merchant)
   const [saved, setSaved] = useState(false)
+  const [cloudSetup, setCloudSetup] = useState(false)
   const set = <K extends keyof Merchant>(k: K, v: Merchant[K]) => { setF({ ...f, [k]: v }); setSaved(false) }
   const valid = f.name.trim() && f.taxRate >= 0 && f.taxRate <= 100 && f.serviceCharge >= 0 && f.serviceCharge <= 100
   const save = () => {
     const clean = { ...f, voidReasons: f.voidReasons.map((s) => s.trim()).filter(Boolean), presetRemarks: f.presetRemarks.map((s) => s.trim()).filter(Boolean) }
-    update((d) => ({ ...d, merchants: d.merchants.map((m) => (m.id === f.id ? clean : m)) }))
+    update(catalogChange(merchant.id, (d) => ({ ...d, merchants: d.merchants.map((m) => (m.id === f.id ? clean : m)) })))
     setSaved(true)
   }
+
+  if (cloudSetup) return <CloudSetup mode="owner" merchant={merchant} onDone={() => setCloudSetup(false)} />
 
   return (
     <div className="page settings">
       <h2>Settings</h2>
       <div className="cols">
+        <CloudCard merchant={merchant} onSetup={() => setCloudSetup(true)} />
         <div className="card">
           <h3>Business</h3>
           <label>Business name<input value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
@@ -111,7 +118,7 @@ export function Settings({ merchant }: { merchant: Merchant }) {
 
 function StaffCard({ merchant }: { merchant: Merchant }) {
   const db = useDb()
-  const staff = db.staff.filter((s) => s.merchantId === merchant.id)
+  const staff = db.staff.filter((s) => s.merchantId === merchant.id && s.active !== false)
   const [name, setName] = useState('')
   const [pin, setPin] = useState('')
   const [role, setRole] = useState<string>(merchant.roles.find((r) => r.id === 'cashier')?.id ?? merchant.roles[0].id)
@@ -120,12 +127,12 @@ function StaffCard({ merchant }: { merchant: Merchant }) {
     if (!/^\d{4}$/.test(pin)) return setError('PIN must be 4 digits.')
     if (pinTaken(db, merchant.id, pin)) return setError('Someone already uses that PIN.')
     const s: Staff = { id: uid(), merchantId: merchant.id, name: name.trim(), pin, role }
-    update((d) => ({ ...d, staff: [...d.staff, s] }))
+    update(catalogChange(merchant.id, (d) => ({ ...d, staff: [...d.staff, s] })))
     setName(''); setPin(''); setError('')
   }
   const remove = (s: Staff) => {
     if (s.role === 'owner' && staff.filter((x) => x.role === 'owner').length === 1) return setError('Keep at least one owner.')
-    update((d) => ({ ...d, staff: d.staff.filter((x) => x.id !== s.id) }))
+    update(catalogChange(merchant.id, (d) => ({ ...d, staff: d.staff.map((x) => (x.id === s.id ? { ...x, active: false } : x)) })))
   }
   return (
     <div className="card">
@@ -194,6 +201,38 @@ function AddRole({ onAdd }: { onAdd: (name: string) => void }) {
     <div className="inline-form">
       <input placeholder="New role, e.g. Barista" value={name} onChange={(e) => setName(e.target.value)} />
       <button className="secondary" disabled={!name.trim()} onClick={() => { onAdd(name.trim()); setName('') }}>Add role</button>
+    </div>
+  )
+}
+
+function CloudCard({ merchant, onSetup }: { merchant: Merchant; onSetup: () => void }) {
+  const db = useDb()
+  const link = db.cloud.links[merchant.id]
+  const [confirm, setConfirm] = useState(false)
+  if (!link) {
+    return (
+      <div className="card">
+        <h3>Cloud</h3>
+        <p className="muted">This outlet only lives on this device. Put it online to back up sales, see every outlet from anywhere, and share tables between tablets.</p>
+        <button className="primary" onClick={onSetup}>Put this outlet online</button>
+      </div>
+    )
+  }
+  const disconnect = async () => {
+    update((d) => { const links = { ...d.cloud.links }; delete links[merchant.id]; return { ...d, cloud: { ...d.cloud, links } } })
+    await supabase()?.auth.signOut()
+  }
+  return (
+    <div className="card">
+      <h3>Cloud</h3>
+      <div className="r-row"><span>Status</span><span>{link.lastError ? 'Problem' : 'Connected'}</span></div>
+      <div className="r-row"><span>Signed in as</span><span>{link.role === 'device' ? 'Outlet tablet' : link.role}</span></div>
+      <div className="r-row"><span>Last sync</span><span>{link.lastSync ? new Date(link.lastSync).toLocaleString('en-MY') : 'Not yet'}</span></div>
+      <div className="r-row"><span>Sales waiting to upload</span><span>{pendingCount(db, merchant.id)}</span></div>
+      {link.lastError && <div className="error small">{link.lastError}</div>}
+      <p className="muted small">{link.role === 'device' ? 'Menu and settings come from the cloud. Changes made here are not uploaded.' : 'Menu and settings changes upload with the next sync.'}</p>
+      {!confirm && <button className="link" onClick={() => setConfirm(true)}>Disconnect this device</button>}
+      {confirm && <button className="danger" onClick={disconnect}>Disconnect: sales stay on this device and in the cloud</button>}
     </div>
   )
 }

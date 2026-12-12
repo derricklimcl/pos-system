@@ -197,3 +197,6 @@ textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); bor
 .scroll { overflow-x: auto; }
 .inline-date { display: flex; align-items: center; gap: 4px; margin: 0; } .inline-date input { width: auto; margin: 0; }
 .order-head { flex-wrap: wrap; } .order-head .segs.tight { flex-wrap: nowrap; }
+.sync { font-size: 13px; padding: 6px 10px; border-radius: 99px; background: #14532d; color: #dcfce7; }
+.sync.warn { background: #78350f; color: #fef3c7; }
+tr.bold td { font-weight: 700; }

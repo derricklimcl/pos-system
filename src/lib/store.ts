@@ -18,7 +18,12 @@ function load(): Db {
   const s = storage()
   const raw = s?.getItem(KEY)
   if (raw) {
-    try { const db = JSON.parse(raw) as Db; if (db.version === 3) return db } catch { /* fall through to seed */ }
+    try {
+      const db = JSON.parse(raw) as Db
+      if (db.version === 4) return db
+      // v3 -> v4 added cloud sync state only.
+      if ((db.version as number) === 3) return { ...db, version: 4, cloud: { links: {}, closedOrders: [] } }
+    } catch { /* fall through to seed */ }
   }
   return seedDb()
 }

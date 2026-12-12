@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { update, useDb } from '../lib/store'
+import { catalogChange } from '../lib/cloud'
 import type { Merchant, Product } from '../lib/types'
 import { fmt, parseRM } from '../lib/money'
 import { uid } from '../lib/id'
@@ -20,7 +21,7 @@ export function Products({ merchant }: { merchant: Merchant }) {
   const addCategory = () => {
     const name = newCat.trim()
     if (!name) return
-    update((d) => ({ ...d, categories: [...d.categories, { id: uid(), merchantId: merchant.id, name, color: COLORS[categories.length % COLORS.length] }] }))
+    update(catalogChange(merchant.id, (d) => ({ ...d, categories: [...d.categories, { id: uid(), merchantId: merchant.id, name, color: COLORS[categories.length % COLORS.length] }] })))
     setNewCat('')
   }
 
@@ -93,7 +94,7 @@ function ProductEditor({ merchant, product, onClose }: { merchant: Merchant; pro
       price: price!, cost: cost!, trackStock: f.trackStock, stock: parseInt(f.stock, 10) || 0,
       lowStockAt: parseInt(f.lowStockAt, 10) || 0, active: f.active, modifierGroupIds: f.modifierGroupIds,
     }
-    update((d) => ({ ...d, products: product ? d.products.map((x) => (x.id === p.id ? p : x)) : [...d.products, p] }))
+    update(catalogChange(merchant.id, (d) => ({ ...d, products: product ? d.products.map((x) => (x.id === p.id ? p : x)) : [...d.products, p] })))
     onClose()
   }
 
@@ -154,7 +155,7 @@ function StockDialog({ product, onClose }: { product: Product; onClose: () => vo
   const valid = Number.isFinite(v) && v >= 0 && (mode === 'count' || v > 0)
   const next = mode === 'receive' ? product.stock + (v || 0) : v
   const save = () => {
-    update((d) => ({ ...d, products: d.products.map((p) => (p.id === product.id ? { ...p, stock: next } : p)) }))
+    update(catalogChange(product.merchantId, (d) => ({ ...d, products: d.products.map((p) => (p.id === product.id ? { ...p, stock: next } : p)) })))
     onClose()
   }
   return (

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useDb } from '../lib/store'
 import type { BusinessType, Staff } from '../lib/types'
 import { registerMerchant } from '../lib/merchants'
+import { hashPin } from '../lib/cloud'
+import { CloudSetup } from './CloudSetup'
 import { update } from '../lib/store'
 
 const typeLabel = { fnb: 'Food & beverage', retail: 'Retail shop', services: 'Services' }
@@ -12,6 +14,7 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [registering, setRegistering] = useState(false)
+  const [cloudSetup, setCloudSetup] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const merchant = db.merchants.find((m) => m.id === merchantId)
 
@@ -20,12 +23,19 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
     const next = k === 'del' ? pin.slice(0, -1) : (pin + k).slice(0, 4)
     setPin(next)
     if (next.length === 4) {
-      const s = db.staff.find((x) => x.merchantId === merchantId && x.pin === next)
-      if (s) onLogin(s)
-      else { setError('Wrong PIN'); setPin('') }
+      const staff = db.staff.filter((x) => x.merchantId === merchantId && x.active !== false)
+      const plain = staff.find((x) => x.pin && x.pin === next)
+      if (plain) return onLogin(plain)
+      // Staff downloaded from the cloud only have a hashed PIN.
+      hashPin(merchantId!, next).then((h) => {
+        const s = staff.find((x) => x.pinHash === h)
+        if (s) onLogin(s)
+        else { setError('Wrong PIN'); setPin('') }
+      })
     }
   }
 
+  if (cloudSetup) return <CloudSetup mode="device" onDone={() => setCloudSetup(false)} />
   if (registering) return <Register onDone={(s) => { setRegistering(false); if (s) onLogin(s) }} />
 
   if (!merchant) {
@@ -43,6 +53,10 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
           <button className="card merchant add" onClick={() => setRegistering(true)}>
             <strong>+ Register a business</strong>
             <span className="muted">Shop, cafe, salon…</span>
+          </button>
+          <button className="card merchant add" onClick={() => setCloudSetup(true)}>
+            <strong>Set up this tablet from the cloud</strong>
+            <span className="muted">Download an outlet you already have online</span>
           </button>
         </div>
         <p className="muted small">Demo PINs: owner 1111, cashier 2222.

@@ -67,6 +67,8 @@ export function completeSale(db: Db, input: NewSale): { db: Db; sale: Sale } {
       sales: [sale, ...db.sales],
       counters: { ...db.counters, [m.id]: seq },
       openOrders: input.openOrderId ? db.openOrders.filter((o) => o.id !== input.openOrderId) : db.openOrders,
+      cloud: input.openOrderId && db.cloud.links[m.id]
+        ? { ...db.cloud, closedOrders: [...db.cloud.closedOrders, { id: input.openOrderId, merchantId: m.id }] } : db.cloud,
     },
     sale,
   }
@@ -127,13 +129,18 @@ function applyStock(db: Db, lines: SaleLine[], sign: 1 | -1): Db {
 /** Saves an open order. An order with no lines is removed. */
 export function saveOpenOrder(db: Db, order: OpenOrder): Db {
   const rest = db.openOrders.filter((o) => o.id !== order.id)
-  return { ...db, openOrders: order.lines.length ? [...rest, order] : rest }
+  const linked = !!db.cloud.links[order.merchantId]
+  const existed = rest.length !== db.openOrders.length
+  if (!order.lines.length) {
+    return { ...db, openOrders: rest, cloud: linked && existed ? { ...db.cloud, closedOrders: [...db.cloud.closedOrders, { id: order.id, merchantId: order.merchantId }] } : db.cloud }
+  }
+  return { ...db, openOrders: [...rest, { ...order, dirty: true }] }
 }
 
 /** Moves an open order to another table, if that table is free. */
 export function moveOpenOrder(db: Db, orderId: string, tableId: string, label: string): Db {
   if (db.openOrders.some((o) => o.tableId === tableId)) throw new SaleError('That table already has an order.')
-  return { ...db, openOrders: db.openOrders.map((o) => (o.id === orderId ? { ...o, tableId, label } : o)) }
+  return { ...db, openOrders: db.openOrders.map((o) => (o.id === orderId ? { ...o, tableId, label, dirty: true } : o)) }
 }
 
 // ---- Till (cash drawer) ----
@@ -149,7 +156,7 @@ export function addPayInOut(db: Db, tillId: string, type: 'in' | 'out', amount: 
   return {
     ...db,
     tills: db.tills.map((t) => (t.id === tillId && !t.closedAt
-      ? { ...t, payInOut: [...t.payInOut, { type, amount, reason, at: now.toISOString(), by: by.name }] } : t)),
+      ? { ...t, synced: false, payInOut: [...t.payInOut, { type, amount, reason, at: now.toISOString(), by: by.name }] } : t)),
   }
 }
 
@@ -183,7 +190,7 @@ export function closeTill(db: Db, tillId: string, counted: number, by: Staff, no
   const expectedCash = tillSummary(db, till).expectedCash
   return {
     ...db,
-    tills: db.tills.map((t) => (t.id === tillId ? { ...t, closedAt: now.toISOString(), closedBy: by.name, countedCash: counted, expectedCash } : t)),
+    tills: db.tills.map((t) => (t.id === tillId ? { ...t, synced: false, closedAt: now.toISOString(), closedBy: by.name, countedCash: counted, expectedCash } : t)),
   }
 }
 

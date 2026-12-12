@@ -22,9 +22,12 @@ It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wa
 - **Works offline**: everything is stored on the device.
 - **Reward Wallet hook**: a member phone or ID can be attached to a sale, ready for points once the wallet API exists.
 
+- **Cloud (optional)**: Supabase database with per-business access rules. Tablets sync sales, tills and shared table
+  orders, download the menu, and keep working offline. Owners get an "All outlets" view. See [docs/cloud-setup.md](docs/cloud-setup.md).
+
 ## Not yet (planned next)
 
-1. Cloud database and sync across devices (Supabase), so owners see sales from anywhere.
+1. Hosting the app at a web address for the tablets.
 2. Public API and webhooks so the Reward Wallet and other apps can read sales and award points.
 3. Kitchen order printing, combo meals, member pricing levels.
 4. Direct receipt printer and cash drawer support, LHDN MyInvois e-invoicing, integrated card and QR payments.
@@ -36,7 +39,8 @@ Requires Node 20 or newer.
 ```bash
 npm install
 npm run dev        # local development at http://localhost:5173
-npm test           # unit tests for totals, tax, rounding, sales, voids and reports
+npm test           # unit tests: totals, tax, rounding, sales, voids, refunds, tills, reports, cloud sync
+./scripts/test-db.sh  # database access-rule tests on a throwaway Postgres (run as a non-root user)
 npm run build      # production build in dist/
 npm run build:demo # single-file demo in dist-demo/index.html
 ```
