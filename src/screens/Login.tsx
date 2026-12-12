@@ -12,6 +12,7 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [registering, setRegistering] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
   const merchant = db.merchants.find((m) => m.id === merchantId)
 
   const press = (k: string) => {
@@ -45,7 +46,8 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
           </button>
         </div>
         <p className="muted small">Demo PINs: owner 1111, cashier 2222.
-          {' '}<button className="link" onClick={() => { if (confirm('Clear all demo sales and changes?')) onReset() }}>Reset demo data</button></p>
+          {' '}<button className="link" onClick={() => { if (confirmReset) { onReset(); setConfirmReset(false) } else setConfirmReset(true) }}>
+            {confirmReset ? 'Tap again to clear all demo sales and changes' : 'Reset demo data'}</button></p>
       </div>
     )
   }
