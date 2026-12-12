@@ -4,7 +4,7 @@ import { seedDb } from './seed'
 
 // Local-first store: everything is saved on this device, so the till keeps working with no internet.
 // A later version adds cloud sync (Supabase) and an API for other apps; sales carry `synced: false` until then.
-const KEY = 'pos-system:db:v1'
+const KEY = 'pos-system:db:v2'
 
 function storage(): Storage | null {
   try {
@@ -18,7 +18,7 @@ function load(): Db {
   const s = storage()
   const raw = s?.getItem(KEY)
   if (raw) {
-    try { const db = JSON.parse(raw) as Db; if (db.version === 1) return db } catch { /* fall through to seed */ }
+    try { const db = JSON.parse(raw) as Db; if (db.version === 2) return db } catch { /* fall through to seed */ }
   }
   return seedDb()
 }

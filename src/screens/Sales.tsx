@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { update, useDb } from '../lib/store'
 import type { Merchant, Sale, Staff } from '../lib/types'
 import { fmt } from '../lib/money'
-import { paymentLabel } from '../lib/cart'
 import { localDate, SaleError, voidSale } from '../lib/sales'
 import { Modal } from '../components/Modal'
 import { printReceipt, Receipt } from '../components/Receipt'
@@ -30,7 +29,7 @@ export function Sales({ merchant, user }: { merchant: Merchant; user: Staff }) {
                 <td>{s.number}</td>
                 <td>{s.cashierName}</td>
                 <td>{s.lines.reduce((a, l) => a + l.qty, 0)}</td>
-                <td>{[...new Set(s.payments.map((p) => paymentLabel[p.method]))].join(' + ')}</td>
+                <td>{[...new Set(s.payments.map((p) => p.name))].join(' + ')}</td>
                 <td className="num">{fmt(s.total)}</td>
                 <td>{s.status === 'voided' ? <span className="badge red">Voided</span> : ''}</td>
               </tr>
@@ -56,7 +55,9 @@ function SaleDetail({ sale, merchant, user, onClose }: { sale: Sale; merchant: M
       <Receipt sale={sale} merchant={merchant} />
       {voiding && (
         <div>
-          <label>Reason for void<input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. wrong item keyed in" /></label>
+          <div className="mod-title">Reason for void</div>
+          <div className="mod-opts">{merchant.voidReasons.map((r) => <button key={r} className={reason === r ? 'opt on' : 'opt'} onClick={() => setReason(r)}>{r}</button>)}</div>
+          <label>Other reason<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <p className="muted small">Stock goes back and the sale drops out of the day's totals. The record is kept.</p>
           {error && <div className="error">{error}</div>}
         </div>

@@ -18,12 +18,68 @@ export interface Merchant {
   /** Service charge in percent (common in F&B). 0 = none. */
   serviceCharge: number
   receiptFooter: string
+  /** Payment buttons shown at checkout, in order. */
+  paymentTypes: PaymentType[]
+  /** Preset discounts the cashier can pick. */
+  discounts: PresetDiscount[]
+  /** Reasons offered when voiding. */
+  voidReasons: string[]
+  /** Quick notes offered on an item, e.g. "Bungkus", "Separate bill". */
+  presetRemarks: string[]
   features: {
     /** Dine-in table numbers on orders (F&B). */
     tables: boolean
     /** Track stock levels and warn when low. */
     stock: boolean
   }
+}
+
+export type PaymentKind = 'cash' | 'card' | 'qr' | 'ewallet' | 'voucher' | 'other'
+
+export interface PaymentType {
+  id: string
+  name: string
+  kind: PaymentKind
+  /** Round the bill to 5 sen when the whole bill is paid with rounding types. */
+  rounding: boolean
+  active: boolean
+}
+
+export interface PresetDiscount {
+  id: string
+  name: string
+  type: 'percent' | 'amount'
+  /** Percent (e.g. 10) or amount in sen. */
+  value: number
+  /** Most it can take off, in sen. 0 = no cap. */
+  cap: Money
+  /** Only these categories count. Empty = whole bill. */
+  categoryIds: string[]
+  active: boolean
+}
+
+export interface ModifierOption {
+  id: string
+  name: string
+  price: Money
+}
+
+export interface ModifierGroup {
+  id: string
+  merchantId: string
+  name: string
+  options: ModifierOption[]
+  /** Must pick at least this many (0 = optional). */
+  min: number
+  /** Can pick at most this many (0 = any number). */
+  max: number
+}
+
+export interface TableDef {
+  id: string
+  merchantId: string
+  section: string
+  name: string
 }
 
 export interface Category {
@@ -46,6 +102,7 @@ export interface Product {
   stock: number
   lowStockAt: number
   active: boolean
+  modifierGroupIds: string[]
 }
 
 export type StaffRole = 'owner' | 'manager' | 'cashier'
@@ -58,19 +115,29 @@ export interface Staff {
   role: StaffRole
 }
 
-export type PaymentMethod = 'cash' | 'qr' | 'card' | 'ewallet'
-
 export interface Payment {
-  method: PaymentMethod
+  typeId: string
+  name: string
+  kind: PaymentKind
+  rounding: boolean
   amount: Money
   reference?: string
+}
+
+export interface ChosenModifier {
+  group: string
+  name: string
+  price: Money
 }
 
 export interface SaleLine {
   productId: string
   name: string
+  categoryId?: string | null
   qty: number
+  /** Item price before modifiers. */
   unitPrice: Money
+  modifiers?: ChosenModifier[]
   /** Discount on this line, in sen (already multiplied by qty). */
   discount: Money
   note?: string
@@ -92,6 +159,8 @@ export interface Sale {
   lines: SaleLine[]
   /** Discount on the whole bill, in sen. */
   billDiscount: Money
+  discountName?: string
+  tillId?: string
   subtotal: Money
   serviceCharge: Money
   tax: Money
@@ -106,13 +175,52 @@ export interface Sale {
   synced: boolean
 }
 
+/** An order kept open on a table (or a held counter order) until it is paid. */
+export interface OpenOrder {
+  id: string
+  merchantId: string
+  tableId: string | null
+  label: string
+  orderType: OrderType
+  lines: SaleLine[]
+  openedAt: string
+  openedBy: string
+  pax?: number
+}
+
+export interface PayInOut {
+  type: 'in' | 'out'
+  amount: Money
+  reason: string
+  at: string
+  by: string
+}
+
+/** One cash drawer session, from opening float to close with a cash count. */
+export interface Till {
+  id: string
+  merchantId: string
+  openedAt: string
+  openedBy: string
+  openingFloat: Money
+  payInOut: PayInOut[]
+  closedAt?: string
+  closedBy?: string
+  countedCash?: Money
+  expectedCash?: Money
+}
+
 export interface Db {
-  version: 1
+  version: 2
   merchants: Merchant[]
   categories: Category[]
   products: Product[]
   staff: Staff[]
   sales: Sale[]
+  modifierGroups: ModifierGroup[]
+  tables: TableDef[]
+  openOrders: OpenOrder[]
+  tills: Till[]
   /** Next receipt number per merchant. */
   counters: Record<string, number>
 }

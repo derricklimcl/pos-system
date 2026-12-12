@@ -1,6 +1,6 @@
 import type { Merchant, Sale } from '../lib/types'
 import { fmt } from '../lib/money'
-import { paymentLabel } from '../lib/cart'
+import { unitWithMods } from '../lib/cart'
 
 const orderLabel = { counter: 'Counter', dine_in: 'Dine-in', takeaway: 'Takeaway' }
 
@@ -11,7 +11,7 @@ export function Receipt({ sale, merchant }: { sale: Sale; merchant: Merchant }) 
     <div className="receipt" id="receipt">
       <div className="r-center bold">{merchant.name}</div>
       <div className="r-center">{merchant.address}</div>
-      <div className="r-center">Tel {merchant.phone}</div>
+      {merchant.phone && <div className="r-center">Tel {merchant.phone}</div>}
       {merchant.taxRegNo && <div className="r-center">SST No: {merchant.taxRegNo}</div>}
       {sale.status === 'voided' && <div className="r-center bold void">*** VOIDED ***</div>}
       <hr />
@@ -22,20 +22,21 @@ export function Receipt({ sale, merchant }: { sale: Sale; merchant: Merchant }) 
       <hr />
       {sale.lines.map((l, i) => (
         <div key={i}>
-          <div className="r-row"><span>{l.qty} x {l.name}</span><span>{fmt(l.qty * l.unitPrice)}</span></div>
+          <div className="r-row"><span>{l.qty} x {l.name}</span><span>{fmt(l.qty * unitWithMods(l))}</span></div>
+          {l.modifiers?.map((m, k) => <div key={k} className="muted">&nbsp;&nbsp;+ {m.name}{m.price ? ` (${fmt(m.price)})` : ''}</div>)}
           {l.discount > 0 && <div className="r-row muted"><span>&nbsp;&nbsp;Discount</span><span>-{fmt(l.discount)}</span></div>}
-          {l.note && <div className="muted">&nbsp;&nbsp;{l.note}</div>}
+          {l.note && <div className="muted">&nbsp;&nbsp;* {l.note}</div>}
         </div>
       ))}
       <hr />
       {row('Subtotal', sale.subtotal)}
-      {sale.billDiscount > 0 && row('Bill discount', -sale.billDiscount)}
+      {sale.billDiscount > 0 && row(sale.discountName ?? 'Discount', -sale.billDiscount)}
       {sale.serviceCharge > 0 && row(`Service charge (${merchant.serviceCharge}%)`, sale.serviceCharge)}
       {sale.tax > 0 && row(merchant.taxInclusive ? `Incl. SST ${merchant.taxRate}%` : `SST ${merchant.taxRate}%`, sale.tax)}
       {sale.rounding !== 0 && row('Rounding', sale.rounding)}
       {row('TOTAL', sale.total, true)}
       <hr />
-      {sale.payments.map((p, i) => <div key={i}>{row(paymentLabel[p.method] + (p.reference ? ` (${p.reference})` : ''), p.amount)}</div>)}
+      {sale.payments.map((p, i) => <div key={i}>{row(p.name + (p.reference ? ` (${p.reference})` : ''), p.amount)}</div>)}
       {sale.change > 0 && row('Change', sale.change)}
       {sale.status === 'voided' && <div className="muted">Voided by {sale.voidedBy}: {sale.voidReason}</div>}
       <hr />

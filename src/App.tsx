@@ -7,8 +7,9 @@ import { Sales } from './screens/Sales'
 import { Products } from './screens/Products'
 import { Report } from './screens/Report'
 import { Settings } from './screens/Settings'
+import { TillScreen } from './screens/TillScreen'
 
-type Tab = 'sell' | 'sales' | 'products' | 'report' | 'settings'
+type Tab = 'sell' | 'till' | 'sales' | 'products' | 'report' | 'settings'
 
 export default function App() {
   const db = useDb()
@@ -21,6 +22,7 @@ export default function App() {
   const isManager = user.role !== 'cashier'
   const tabs: [Tab, string, boolean][] = [
     ['sell', 'Sell', true],
+    ['till', 'Till', true],
     ['sales', 'Sales', true],
     ['products', 'Products', isManager],
     ['report', 'Day report', isManager],
@@ -42,6 +44,7 @@ export default function App() {
       </header>
       <main>
         {tab === 'sell' && <Sell merchant={merchant} user={user} />}
+        {tab === 'till' && <TillScreen merchant={merchant} user={user} />}
         {tab === 'sales' && <Sales merchant={merchant} user={user} />}
         {tab === 'products' && <Products merchant={merchant} />}
         {tab === 'report' && <Report merchant={merchant} />}

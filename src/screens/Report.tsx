@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useDb } from '../lib/store'
-import type { Merchant, PaymentMethod } from '../lib/types'
+import type { Merchant } from '../lib/types'
 import { fmt } from '../lib/money'
-import { paymentLabel } from '../lib/cart'
 import { dayReport, localDate } from '../lib/sales'
 
 export function Report({ merchant }: { merchant: Merchant }) {
@@ -38,11 +37,13 @@ export function Report({ merchant }: { merchant: Merchant }) {
           <h3>By payment method</h3>
           {Object.keys(r.byMethod).length === 0 && <p className="muted">No payments.</p>}
           {Object.entries(r.byMethod).map(([m, v]) => (
-            <div key={m} className="r-row"><span>{paymentLabel[m as PaymentMethod]}</span><span>{fmt(v)}</span></div>
+            <div key={m} className="r-row"><span>{m}</span><span>{fmt(v)}</span></div>
           ))}
           <p className="muted small">Cash is what should be in the drawer from sales (cash received minus change).</p>
         </div>
         <div className="card">
+          <h3>By category</h3>
+          {r.byCategory.map((c) => <div key={c.name} className="r-row"><span>{c.name}</span><span>{fmt(c.amount)}</span></div>)}
           <h3>Sales by hour</h3>
           <div className="bars">
             {hours.map(({ h, v }) => (

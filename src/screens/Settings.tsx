@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { update, useDb } from '../lib/store'
-import type { Merchant, Staff, StaffRole } from '../lib/types'
+import type { Merchant, PaymentKind, PresetDiscount, Staff, StaffRole } from '../lib/types'
+import { fmt, parseRM } from '../lib/money'
 import { uid } from '../lib/id'
 import { pinTaken } from '../lib/merchants'
 
@@ -9,7 +10,11 @@ export function Settings({ merchant }: { merchant: Merchant }) {
   const [saved, setSaved] = useState(false)
   const set = <K extends keyof Merchant>(k: K, v: Merchant[K]) => { setF({ ...f, [k]: v }); setSaved(false) }
   const valid = f.name.trim() && f.taxRate >= 0 && f.taxRate <= 100 && f.serviceCharge >= 0 && f.serviceCharge <= 100
-  const save = () => { update((d) => ({ ...d, merchants: d.merchants.map((m) => (m.id === f.id ? f : m)) })); setSaved(true) }
+  const save = () => {
+    const clean = { ...f, voidReasons: f.voidReasons.map((s) => s.trim()).filter(Boolean), presetRemarks: f.presetRemarks.map((s) => s.trim()).filter(Boolean) }
+    update((d) => ({ ...d, merchants: d.merchants.map((m) => (m.id === f.id ? clean : m)) }))
+    setSaved(true)
+  }
 
   return (
     <div className="page settings">
@@ -38,6 +43,33 @@ export function Settings({ merchant }: { merchant: Merchant }) {
           <h3>Features</h3>
           <label className="check"><input type="checkbox" checked={f.features.tables} onChange={(e) => set('features', { ...f.features, tables: e.target.checked })} /> Dine-in and table numbers</label>
           <label className="check"><input type="checkbox" checked={f.features.stock} onChange={(e) => set('features', { ...f.features, stock: e.target.checked })} /> Stock tracking</label>
+          <div className="modal-actions">
+            {saved && <span className="muted">Saved.</span>}
+            <button className="primary" disabled={!valid} onClick={save}>Save settings</button>
+          </div>
+        </div>
+        <div className="card">
+          <h3>Payment types</h3>
+          {f.paymentTypes.map((t, i) => (
+            <div key={t.id} className="pt-row">
+              <label className="check"><input type="checkbox" checked={t.active} onChange={(e) => set('paymentTypes', f.paymentTypes.map((x, j) => (j === i ? { ...x, active: e.target.checked } : x)))} /> {t.name}</label>
+              <label className="check small"><input type="checkbox" checked={t.rounding} onChange={(e) => set('paymentTypes', f.paymentTypes.map((x, j) => (j === i ? { ...x, rounding: e.target.checked } : x)))} /> 5 sen rounding</label>
+            </div>
+          ))}
+          <AddPaymentType onAdd={(name, kind) => set('paymentTypes', [...f.paymentTypes, { id: uid(), name, kind, rounding: kind === 'cash', active: true }])} />
+          <h3>Preset discounts</h3>
+          {f.discounts.map((d, i) => (
+            <div key={d.id} className="pt-row">
+              <label className="check"><input type="checkbox" checked={d.active} onChange={(e) => set('discounts', f.discounts.map((x, j) => (j === i ? { ...x, active: e.target.checked } : x)))} /> {d.name}</label>
+              <span className="muted small">{d.type === 'percent' ? `${d.value}%` : fmt(d.value)}{d.cap ? `, max ${fmt(d.cap)}` : ''}{d.categoryIds.length ? ', some categories' : ''}</span>
+              <button className="link" onClick={() => set('discounts', f.discounts.filter((_, j) => j !== i))}>Remove</button>
+            </div>
+          ))}
+          <AddDiscount onAdd={(d) => set('discounts', [...f.discounts, d])} />
+          <h3>Void reasons (one per line)</h3>
+          <textarea rows={4} value={f.voidReasons.join('\n')} onChange={(e) => set('voidReasons', e.target.value.split('\n'))} />
+          <h3>Preset remarks for items (one per line)</h3>
+          <textarea rows={4} value={f.presetRemarks.join('\n')} onChange={(e) => set('presetRemarks', e.target.value.split('\n'))} />
           <div className="modal-actions">
             {saved && <span className="muted">Saved.</span>}
             <button className="primary" disabled={!valid} onClick={save}>Save settings</button>
@@ -86,6 +118,40 @@ function StaffCard({ merchant }: { merchant: Merchant }) {
       <p className="muted small">Cashiers can sell and view sales. Managers and owners can also void sales, edit products and change settings.</p>
       {error && <div className="error">{error}</div>}
       <button className="primary" disabled={!name.trim()} onClick={add}>Add</button>
+    </div>
+  )
+}
+
+function AddPaymentType({ onAdd }: { onAdd: (name: string, kind: PaymentKind) => void }) {
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState<PaymentKind>('ewallet')
+  return (
+    <div className="inline-form">
+      <input placeholder="New payment type, e.g. GrabPay" value={name} onChange={(e) => setName(e.target.value)} />
+      <select value={kind} onChange={(e) => setKind(e.target.value as PaymentKind)}>
+        <option value="cash">Cash</option><option value="card">Card</option><option value="qr">QR</option>
+        <option value="ewallet">E-wallet</option><option value="voucher">Voucher</option><option value="other">Other</option>
+      </select>
+      <button className="secondary" disabled={!name.trim()} onClick={() => { onAdd(name.trim(), kind); setName('') }}>Add</button>
+    </div>
+  )
+}
+
+function AddDiscount({ onAdd }: { onAdd: (d: PresetDiscount) => void }) {
+  const [name, setName] = useState('')
+  const [type, setType] = useState<'percent' | 'amount'>('percent')
+  const [value, setValue] = useState('')
+  const [cap, setCap] = useState('')
+  const v = type === 'percent' ? (parseFloat(value) > 0 && parseFloat(value) <= 100 ? parseFloat(value) : null) : parseRM(value)
+  const c = cap ? parseRM(cap) : 0
+  return (
+    <div className="inline-form">
+      <input placeholder="Name, e.g. Staff 20%" value={name} onChange={(e) => setName(e.target.value)} />
+      <select value={type} onChange={(e) => setType(e.target.value as 'percent' | 'amount')}><option value="percent">%</option><option value="amount">RM</option></select>
+      <input placeholder={type === 'percent' ? '20' : '5.00'} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+      <input placeholder="Max RM (optional)" inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} />
+      <button className="secondary" disabled={!name.trim() || !v || c === null}
+        onClick={() => { onAdd({ id: uid(), name: name.trim(), type, value: v!, cap: c ?? 0, categoryIds: [], active: true }); setName(''); setValue(''); setCap('') }}>Add</button>
     </div>
   )
 }

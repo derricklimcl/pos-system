@@ -7,9 +7,12 @@ It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wa
 
 - **Many businesses on one platform.** Each business has its own products, staff, settings and sales. New businesses register themselves.
 - **Staff PIN login** with roles: cashier, manager, owner.
-- **Sell screen** for touch screens: product tiles by category, search, barcode scanner support (scan then Enter), quantity, item notes, item and bill discounts.
-- **F&B extras** (switch on per business): dine-in or takeaway, table numbers.
-- **Payments**: cash (with Malaysian 5-sen rounding and change), DuitNow QR, card, e-wallet, and split bills. Card and QR are taken on the existing terminal and recorded here.
+- **Till**: open with a cash float, pay in / pay out, close with a note-by-note cash count showing over or short.
+- **Table map** (F&B): tables by section, open a table, add items, save and come back, move table, takeaway orders.
+- **Modifiers**: groups like sugar level or takeaway cup, with prices, pick-one or pick-many, plus preset remarks.
+- **Preset discounts** (percent or amount, optional cap, optional categories) and **payment types** the business sets up, each with its own 5-sen rounding switch.
+- **Order screen** for touch screens: category list and item tiles, search, barcode scanner support (scan then Enter), quantity, item notes, item and bill discounts.
+- **Payments**: split bills across payment types, change for cash. Card and QR are taken on the existing terminal and recorded here.
 - **SST and service charge**, prices with or without tax included.
 - **Receipts** on screen and printable on 80 mm printers through the browser.
 - **Sales history** with voids (owner or manager, with a reason; stock goes back).
@@ -22,7 +25,7 @@ It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wa
 
 1. Cloud database and sync across devices (Supabase), so owners see sales from anywhere.
 2. Public API and webhooks so the Reward Wallet and other apps can read sales and award points.
-3. Product variants and modifiers (sizes, add-ons), open tabs and held orders, kitchen printing.
+3. Kitchen order printing, combo meals, member pricing levels.
 4. Direct receipt printer and cash drawer support, LHDN MyInvois e-invoicing, integrated card and QR payments.
 
 ## Running it
@@ -37,7 +40,7 @@ npm run build      # production build in dist/
 npm run build:demo # single-file demo in dist-demo/index.html
 ```
 
-Demo businesses: Kopi Corner (F&B) and Mini Mart Pandan (retail). PINs: owner 1111, cashier 2222.
+Demo businesses: Jiak88 SS15 (F&B, real menu with modifiers and 72 tables) and Mini Mart Pandan (retail). PINs: owner 1111, cashier 2222.
 
 ## Code layout
 

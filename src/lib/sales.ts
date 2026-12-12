@@ -1,31 +1,38 @@
-import type { Db, Merchant, OrderType, Payment, Sale, SaleLine, Staff } from './types'
-import { computeTotals } from './cart'
+import type { Db, Merchant, OpenOrder, OrderType, Payment, Sale, SaleLine, Staff, Till } from './types'
+import { computeTotals, lineTotal } from './cart'
 import { uid } from './id'
+
+export class SaleError extends Error {}
+
+/** Rounding applies when every payment on the bill is a rounding type (normally cash only). */
+export const roundingApplies = (payments: Pick<Payment, 'rounding'>[]) => payments.length > 0 && payments.every((p) => p.rounding)
+
+export const openTillFor = (db: Db, merchantId: string) => db.tills.find((t) => t.merchantId === merchantId && !t.closedAt)
 
 export interface NewSale {
   merchant: Merchant
   cashier: Staff
   lines: SaleLine[]
   billDiscount: number
+  discountName?: string
   orderType: OrderType
   tableNo?: string
   memberRef?: string
   payments: Payment[]
+  /** The open table order this sale settles, which is then closed. */
+  openOrderId?: string
   now?: Date
 }
-
-export class SaleError extends Error {}
 
 /** Records a completed sale: checks payment covers the bill, deducts stock, assigns the receipt number. */
 export function completeSale(db: Db, input: NewSale): { db: Db; sale: Sale } {
   const { merchant: m, lines } = input
-  if (!lines.length) throw new SaleError('The cart is empty.')
-  const cashOnly = input.payments.length > 0 && input.payments.every((p) => p.method === 'cash')
-  const t = computeTotals(lines, input.billDiscount, m, cashOnly)
+  if (!lines.length) throw new SaleError('The bill is empty.')
+  const t = computeTotals(lines, input.billDiscount, m, roundingApplies(input.payments))
   const paid = input.payments.reduce((s, p) => s + p.amount, 0)
   if (paid < t.total) throw new SaleError('Payment is less than the total.')
-  const nonCash = input.payments.filter((p) => p.method !== 'cash').reduce((s, p) => s + p.amount, 0)
-  if (nonCash > t.total) throw new SaleError('Card, QR or e-wallet payments cannot be more than the total.')
+  const nonCash = input.payments.filter((p) => p.kind !== 'cash').reduce((s, p) => s + p.amount, 0)
+  if (nonCash > t.total) throw new SaleError('Only cash can be more than the total (for change).')
 
   const seq = (db.counters[m.id] ?? 0) + 1
   const now = input.now ?? new Date()
@@ -40,6 +47,8 @@ export function completeSale(db: Db, input: NewSale): { db: Db; sale: Sale } {
     orderType: input.orderType,
     tableNo: input.tableNo || undefined,
     memberRef: input.memberRef || undefined,
+    discountName: input.discountName,
+    tillId: openTillFor(db, m.id)?.id,
     lines,
     ...t,
     payments: input.payments,
@@ -47,7 +56,16 @@ export function completeSale(db: Db, input: NewSale): { db: Db; sale: Sale } {
     status: 'completed',
     synced: false,
   }
-  return { db: { ...applyStock(db, lines, -1), sales: [sale, ...db.sales], counters: { ...db.counters, [m.id]: seq } }, sale }
+  const next = applyStock(db, lines, -1)
+  return {
+    db: {
+      ...next,
+      sales: [sale, ...db.sales],
+      counters: { ...db.counters, [m.id]: seq },
+      openOrders: input.openOrderId ? db.openOrders.filter((o) => o.id !== input.openOrderId) : db.openOrders,
+    },
+    sale,
+  }
 }
 
 /** Voids a sale (owner or manager only) and puts the stock back. */
@@ -69,6 +87,87 @@ function applyStock(db: Db, lines: SaleLine[], sign: 1 | -1): Db {
   }
 }
 
+// ---- Open orders (tables and held bills) ----
+
+/** Saves an open order. An order with no lines is removed. */
+export function saveOpenOrder(db: Db, order: OpenOrder): Db {
+  const rest = db.openOrders.filter((o) => o.id !== order.id)
+  return { ...db, openOrders: order.lines.length ? [...rest, order] : rest }
+}
+
+/** Moves an open order to another table, if that table is free. */
+export function moveOpenOrder(db: Db, orderId: string, tableId: string, label: string): Db {
+  if (db.openOrders.some((o) => o.tableId === tableId)) throw new SaleError('That table already has an order.')
+  return { ...db, openOrders: db.openOrders.map((o) => (o.id === orderId ? { ...o, tableId, label } : o)) }
+}
+
+// ---- Till (cash drawer) ----
+
+export function openTill(db: Db, merchantId: string, by: Staff, float: number, now = new Date()): Db {
+  if (openTillFor(db, merchantId)) throw new SaleError('A till is already open.')
+  const till: Till = { id: uid(), merchantId, openedAt: now.toISOString(), openedBy: by.name, openingFloat: float, payInOut: [] }
+  return { ...db, tills: [...db.tills, till] }
+}
+
+export function addPayInOut(db: Db, tillId: string, type: 'in' | 'out', amount: number, reason: string, by: Staff, now = new Date()): Db {
+  if (amount <= 0) throw new SaleError('Enter an amount.')
+  return {
+    ...db,
+    tills: db.tills.map((t) => (t.id === tillId && !t.closedAt
+      ? { ...t, payInOut: [...t.payInOut, { type, amount, reason, at: now.toISOString(), by: by.name }] } : t)),
+  }
+}
+
+export interface TillSummary {
+  float: number
+  cashSales: number
+  payIn: number
+  payOut: number
+  expectedCash: number
+  byMethod: Record<string, number>
+  count: number
+  net: number
+}
+
+export function tillSummary(db: Db, till: Till): TillSummary {
+  const sales = db.sales.filter((s) => s.tillId === till.id && s.status === 'completed')
+  const byMethod = paymentsByMethod(sales)
+  const cashSales = sales.reduce((a, s) => a + s.payments.filter((p) => p.kind === 'cash').reduce((b, p) => b + p.amount, 0) - s.change, 0)
+  const payIn = till.payInOut.filter((p) => p.type === 'in').reduce((a, p) => a + p.amount, 0)
+  const payOut = till.payInOut.filter((p) => p.type === 'out').reduce((a, p) => a + p.amount, 0)
+  return {
+    float: till.openingFloat, cashSales, payIn, payOut,
+    expectedCash: till.openingFloat + cashSales + payIn - payOut,
+    byMethod, count: sales.length, net: sales.reduce((a, s) => a + s.total, 0),
+  }
+}
+
+export function closeTill(db: Db, tillId: string, counted: number, by: Staff, now = new Date()): Db {
+  const till = db.tills.find((t) => t.id === tillId)
+  if (!till || till.closedAt) throw new SaleError('Till not found or already closed.')
+  const expectedCash = tillSummary(db, till).expectedCash
+  return {
+    ...db,
+    tills: db.tills.map((t) => (t.id === tillId ? { ...t, closedAt: now.toISOString(), closedBy: by.name, countedCash: counted, expectedCash } : t)),
+  }
+}
+
+// ---- Reports ----
+
+/** Takings per payment type name. Cash is net of change given. */
+function paymentsByMethod(sales: Sale[]) {
+  const byMethod: Record<string, number> = {}
+  for (const s of sales) {
+    let changeLeft = s.change
+    for (const p of s.payments) {
+      let amt = p.amount
+      if (p.kind === 'cash' && changeLeft > 0) { const c = Math.min(changeLeft, amt); amt -= c; changeLeft -= c }
+      byMethod[p.name] = (byMethod[p.name] ?? 0) + amt
+    }
+  }
+  return byMethod
+}
+
 export interface DayReport {
   count: number
   voidCount: number
@@ -79,6 +178,7 @@ export interface DayReport {
   rounding: number
   net: number
   byMethod: Record<string, number>
+  byCategory: { name: string; amount: number }[]
   topItems: { name: string; qty: number; amount: number }[]
   byHour: number[]
 }
@@ -87,16 +187,16 @@ export interface DayReport {
 export function dayReport(db: Db, merchantId: string, date: string): DayReport {
   const all = db.sales.filter((s) => s.merchantId === merchantId && localDate(s.createdAt) === date)
   const sales = all.filter((s) => s.status === 'completed')
-  const byMethod: Record<string, number> = {}
   const items = new Map<string, { name: string; qty: number; amount: number }>()
+  const cats = new Map<string, number>()
   const byHour = Array(24).fill(0) as number[]
   for (const s of sales) {
-    // Cash taken = cash paid minus change given.
-    for (const p of s.payments) byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount - (p.method === 'cash' ? s.change : 0)
     for (const l of s.lines) {
       const it = items.get(l.productId) ?? { name: l.name, qty: 0, amount: 0 }
-      it.qty += l.qty; it.amount += l.qty * l.unitPrice - l.discount
+      it.qty += l.qty; it.amount += lineTotal(l)
       items.set(l.productId, it)
+      const cat = db.categories.find((c) => c.id === l.categoryId)?.name ?? 'Other'
+      cats.set(cat, (cats.get(cat) ?? 0) + lineTotal(l))
     }
     byHour[new Date(s.createdAt).getHours()] += s.total
   }
@@ -110,7 +210,8 @@ export function dayReport(db: Db, merchantId: string, date: string): DayReport {
     tax: sum((s) => s.tax),
     rounding: sum((s) => s.rounding),
     net: sum((s) => s.total),
-    byMethod,
+    byMethod: paymentsByMethod(sales),
+    byCategory: [...cats.entries()].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount),
     topItems: [...items.values()].sort((a, b) => b.amount - a.amount),
     byHour,
   }

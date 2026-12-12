@@ -65,6 +65,7 @@ export function Products({ merchant }: { merchant: Merchant }) {
 function ProductEditor({ merchant, product, onClose }: { merchant: Merchant; product: Product | null; onClose: () => void }) {
   const db = useDb()
   const categories = db.categories.filter((c) => c.merchantId === merchant.id)
+  const groups = db.modifierGroups.filter((g) => g.merchantId === merchant.id)
   const [f, setF] = useState({
     name: product?.name ?? '',
     categoryId: product?.categoryId ?? categories[0]?.id ?? '',
@@ -76,6 +77,7 @@ function ProductEditor({ merchant, product, onClose }: { merchant: Merchant; pro
     stock: String(product?.stock ?? 0),
     lowStockAt: String(product?.lowStockAt ?? 5),
     active: product?.active ?? true,
+    modifierGroupIds: product?.modifierGroupIds ?? [],
   })
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value })
@@ -89,7 +91,7 @@ function ProductEditor({ merchant, product, onClose }: { merchant: Merchant; pro
       id: product?.id ?? uid(), merchantId: merchant.id, categoryId: f.categoryId || null,
       name: f.name.trim(), sku: f.sku.trim() || `SKU${Date.now().toString().slice(-6)}`, barcode: f.barcode.trim(),
       price: price!, cost: cost!, trackStock: f.trackStock, stock: parseInt(f.stock, 10) || 0,
-      lowStockAt: parseInt(f.lowStockAt, 10) || 0, active: f.active,
+      lowStockAt: parseInt(f.lowStockAt, 10) || 0, active: f.active, modifierGroupIds: f.modifierGroupIds,
     }
     update((d) => ({ ...d, products: product ? d.products.map((x) => (x.id === p.id ? p : x)) : [...d.products, p] }))
     onClose()
@@ -123,6 +125,18 @@ function ProductEditor({ merchant, product, onClose }: { merchant: Merchant; pro
             </div>
           )}
         </>
+      )}
+      {groups.length > 0 && (
+        <div>
+          <div className="mod-title">Modifiers offered with this item</div>
+          <div className="mod-opts">
+            {groups.map((g) => {
+              const on = f.modifierGroupIds.includes(g.id)
+              return <button key={g.id} className={on ? 'opt on' : 'opt'}
+                onClick={() => setF({ ...f, modifierGroupIds: on ? f.modifierGroupIds.filter((x) => x !== g.id) : [...f.modifierGroupIds, g.id] })}>{g.name}</button>
+            })}
+          </div>
+        </div>
       )}
       <label className="check"><input type="checkbox" checked={f.active} onChange={set('active')} /> Show on the sell screen</label>
       <div className="modal-actions">
