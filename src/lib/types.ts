@@ -22,6 +22,10 @@ export interface Merchant {
   paymentTypes: PaymentType[]
   /** Preset discounts the cashier can pick. */
   discounts: PresetDiscount[]
+  /** Staff roles and what each may do. */
+  roles: Role[]
+  /** Monthly sales target in sen, 0 = none. */
+  monthlyTarget: Money
   /** Reasons offered when voiding. */
   voidReasons: string[]
   /** Quick notes offered on an item, e.g. "Bungkus", "Separate bill". */
@@ -56,6 +60,9 @@ export interface PresetDiscount {
   /** Only these categories count. Empty = whole bill. */
   categoryIds: string[]
   active: boolean
+  /** Only offered from / until these dates (YYYY-MM-DD), if set. */
+  from?: string
+  to?: string
 }
 
 export interface ModifierOption {
@@ -105,14 +112,32 @@ export interface Product {
   modifierGroupIds: string[]
 }
 
-export type StaffRole = 'owner' | 'manager' | 'cashier'
+export const PERMISSIONS = {
+  give_discounts: 'Give discounts',
+  open_items: 'Sell open items (type a name and price)',
+  transfer_tables: 'Move orders between tables',
+  void_sales: 'Void sales',
+  issue_refunds: 'Issue refunds',
+  manage_till: 'Open and close the till, pay in / pay out',
+  view_reports: 'View day report',
+  manage_products: 'Edit products and stock',
+  manage_settings: 'Change settings and staff',
+} as const
+export type Permission = keyof typeof PERMISSIONS
+
+export interface Role {
+  id: string
+  name: string
+  permissions: Permission[]
+}
 
 export interface Staff {
   id: string
   merchantId: string
   name: string
   pin: string
-  role: StaffRole
+  /** Role id from the merchant's roles. 'owner' always has every permission. */
+  role: string
 }
 
 export interface Payment {
@@ -168,6 +193,13 @@ export interface Sale {
   total: Money
   payments: Payment[]
   change: Money
+  /** Number of diners (F&B). */
+  pax?: number
+  /** 'refund' records money given back for an earlier sale; its amounts are negative. */
+  kind?: 'sale' | 'refund'
+  refundOf?: string
+  refundedBy?: string
+  refundReason?: string
   status: 'completed' | 'voided'
   voidedBy?: string
   voidReason?: string
@@ -187,6 +219,8 @@ export interface OpenOrder {
   openedBy: string
   pax?: number
 }
+
+export type StaffRole = string
 
 export interface PayInOut {
   type: 'in' | 'out'
@@ -211,7 +245,7 @@ export interface Till {
 }
 
 export interface Db {
-  version: 2
+  version: 3
   merchants: Merchant[]
   categories: Category[]
   products: Product[]

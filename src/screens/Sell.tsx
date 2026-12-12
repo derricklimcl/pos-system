@@ -8,6 +8,7 @@ import { Modal } from '../components/Modal'
 import { printReceipt, Receipt } from '../components/Receipt'
 import { OrderView } from './OrderView'
 import { lineTotal } from '../lib/cart'
+import { can } from '../lib/roles'
 
 /** The selling area: open the till, then the table map (F&B) or straight to the order screen (retail). */
 export function Sell({ merchant, user }: { merchant: Merchant; user: Staff }) {
@@ -16,7 +17,10 @@ export function Sell({ merchant, user }: { merchant: Merchant; user: Staff }) {
   const [order, setOrder] = useState<OpenOrder | null>(null)
   const [done, setDone] = useState<Sale | null>(null)
 
-  if (!till) return <OpenTill merchant={merchant} user={user} />
+  if (!till) {
+    return can(merchant, user, 'manage_till') ? <OpenTill merchant={merchant} user={user} />
+      : <div className="center narrow"><h2>Till is closed</h2><p className="muted">Ask a cashier or manager to open the till before taking orders.</p></div>
+  }
 
   const newOrder = (tableId: string | null, label: string, orderType: OrderType): OpenOrder =>
     ({ id: uid(), merchantId: merchant.id, tableId, label, orderType, lines: [], openedAt: new Date().toISOString(), openedBy: user.name })

@@ -6,18 +6,19 @@ It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wa
 ## What v0.1 does
 
 - **Many businesses on one platform.** Each business has its own products, staff, settings and sales. New businesses register themselves.
-- **Staff PIN login** with roles: cashier, manager, owner.
+- **Staff PIN login** with roles (Owner, Manager, Supervisor, Cashier, Waiter, or your own) and a permission switch per role for discounts, open items, table moves, voids, refunds, till, reports, products and settings.
 - **Till**: open with a cash float, pay in / pay out, close with a note-by-note cash count showing over or short.
 - **Table map** (F&B): tables by section, open a table, add items, save and come back, move table, takeaway orders.
 - **Modifiers**: groups like sugar level or takeaway cup, with prices, pick-one or pick-many, plus preset remarks.
-- **Preset discounts** (percent or amount, optional cap, optional categories) and **payment types** the business sets up, each with its own 5-sen rounding switch.
+- **Preset discounts** (percent or amount, optional cap, categories and start/end dates) and **payment types** the business sets up, each with its own 5-sen rounding switch.
 - **Order screen** for touch screens: category list and item tiles, search, barcode scanner support (scan then Enter), quantity, item notes, item and bill discounts.
 - **Payments**: split bills across payment types, change for cash. Card and QR are taken on the existing terminal and recorded here.
 - **SST and service charge**, prices with or without tax included.
 - **Receipts** on screen and printable on 80 mm printers through the browser.
-- **Sales history** with voids (owner or manager, with a reason; stock goes back).
+- **Sales history** with voids (same-day mistakes) and refunds (money given back later), each with a reason; stock goes back.
+- **Open items** typed at the till, and **pax** (number of diners) per table.
 - **Stock**: deducted on each sale, receive deliveries, stock counts, low-stock warnings.
-- **Day report**: net sales, bills, payment methods (cash to expect in the drawer), sales by hour, items sold, low stock.
+- **Day report**: net sales, bills, pax, average per bill and per pax, refunds, payment types, categories, sales by hour, items sold, low stock, monthly target progress, CSV export.
 - **Works offline**: everything is stored on the device.
 - **Reward Wallet hook**: a member phone or ID can be attached to a sale, ready for points once the wallet API exists.
 

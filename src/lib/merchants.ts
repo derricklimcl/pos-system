@@ -1,6 +1,7 @@
 import type { BusinessType, Db, Merchant, Staff } from './types'
 import { uid } from './id'
 import { defaultPaymentTypes } from './seed'
+import { defaultRoles } from './roles'
 
 /** Sensible starting settings per kind of business. Everything can be changed later in Settings. */
 export function newMerchant(name: string, businessType: BusinessType): Merchant {
@@ -10,6 +11,8 @@ export function newMerchant(name: string, businessType: BusinessType): Merchant 
     receiptFooter: 'Thank you!',
     paymentTypes: defaultPaymentTypes(),
     discounts: [],
+    roles: defaultRoles(),
+    monthlyTarget: 0,
     voidReasons: ['Wrong item keyed in', 'Customer cancelled'],
     presetRemarks: [],
     features: { tables: businessType === 'fnb', stock: businessType !== 'services' },

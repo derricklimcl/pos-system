@@ -3,7 +3,9 @@ import { update, useDb } from '../lib/store'
 import type { ChosenModifier, Merchant, ModifierGroup, OpenOrder, OrderType, Payment, PaymentType, PresetDiscount, Product, Sale, SaleLine, Staff } from '../lib/types'
 import { computeTotals, lineTotal, presetDiscountAmount, sameItem, unitWithMods } from '../lib/cart'
 import { fmt, parseRM } from '../lib/money'
-import { completeSale, moveOpenOrder, roundingApplies, saveOpenOrder, SaleError } from '../lib/sales'
+import { completeSale, discountsOn, localDate, moveOpenOrder, roundingApplies, saveOpenOrder, SaleError } from '../lib/sales'
+import { can } from '../lib/roles'
+import { uid } from '../lib/id'
 import { Modal } from '../components/Modal'
 
 const shortCode = (name: string) => name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || name.slice(0, 2)
@@ -30,7 +32,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
   const [memberRef, setMemberRef] = useState('')
   const [picking, setPicking] = useState<{ product: Product; line?: number } | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
-  const [dialog, setDialog] = useState<'discount' | 'pay' | 'move' | null>(null)
+  const [dialog, setDialog] = useState<'discount' | 'pay' | 'move' | 'open' | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const lines = order.lines
 
@@ -78,7 +80,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
       update((d) => {
         const r = completeSale(d, {
           merchant, cashier: user, lines, billDiscount, discountName: discount?.name, orderType: order.orderType,
-          tableNo: order.tableId ? order.label : undefined, memberRef, payments, openOrderId: autosave ? order.id : undefined,
+          tableNo: order.tableId ? order.label : undefined, memberRef, payments, pax: order.pax, openOrderId: autosave ? order.id : undefined,
         })
         sale = r.sale
         return r.db
@@ -129,6 +131,14 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
         <div className="order-head">
           <strong>{order.tableId ? `Table ${order.label}` : order.label}</strong>
           {merchant.features.tables && (
+            <div className="pax" title="Number of diners">
+              <span className="muted small">Pax</span>
+              <button onClick={() => setOrder({ ...order, pax: Math.max(0, (order.pax ?? 0) - 1) })}>−</button>
+              <span>{order.pax ?? 0}</span>
+              <button onClick={() => setOrder({ ...order, pax: (order.pax ?? 0) + 1 })}>+</button>
+            </div>
+          )}
+          {merchant.features.tables && (
             <div className="segs tight">
               {(['dine_in', 'takeaway'] as OrderType[]).map((t) => (
                 <button key={t} className={order.orderType === t ? 'seg active' : 'seg'} onClick={() => setOrder({ ...order, orderType: t })}>{t === 'dine_in' ? 'Dine-in' : 'Takeaway'}</button>
@@ -167,8 +177,9 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
           <div className="r-row total"><span>Total</span><span>{fmt(totals.total)}</span></div>
         </div>
         <div className="cart-actions">
-          {autosave && order.tableId && <button className="secondary" disabled={!lines.length} onClick={() => setDialog('move')}>Move table</button>}
-          <button className="secondary" disabled={!lines.length} onClick={() => setDialog('discount')}>Discount</button>
+          {autosave && order.tableId && can(merchant, user, 'transfer_tables') && <button className="secondary" disabled={!lines.length} onClick={() => setDialog('move')}>Move table</button>}
+          {can(merchant, user, 'give_discounts') && <button className="secondary" disabled={!lines.length} onClick={() => setDialog('discount')}>Discount</button>}
+          {can(merchant, user, 'open_items') && <button className="secondary" onClick={() => setDialog('open')}>Open item</button>}
           {!autosave && <button className="secondary" disabled={!lines.length} onClick={() => { setLines(() => []); setDiscount(null) }}>Clear</button>}
           {autosave && <button className="secondary" onClick={onBack}>Save & close</button>}
           <button className="primary big" disabled={!lines.length} onClick={() => setDialog('pay')}>Pay {fmt(totals.total)}</button>
@@ -200,6 +211,12 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
       {dialog === 'move' && (
         <MoveTable merchant={merchant} order={order} onClose={() => setDialog(null)}
           onMove={(tableId, label) => { update((d) => moveOpenOrder(d, order.id, tableId, label)); setOrderState({ ...order, tableId, label }); setDialog(null) }} />
+      )}
+      {dialog === 'open' && (
+        <OpenItemDialog onClose={() => setDialog(null)} onAdd={(name, price, qty) => {
+          setLines((ls) => [...ls, { productId: `open:${uid()}`, name, categoryId: null, qty, unitPrice: price, discount: 0, note: 'Open item' }])
+          setDialog(null)
+        }} />
       )}
       {dialog === 'pay' && <PaymentDialog merchant={merchant} lines={lines} billDiscount={billDiscount} onClose={() => setDialog(null)} onPay={pay} />}
     </div>
@@ -292,7 +309,7 @@ function DiscountDialog({ merchant, lines, subtotal, onSave, onClose }: {
   const [mode, setMode] = useState<'rm' | 'pct'>('pct')
   const [val, setVal] = useState('')
   const amount = mode === 'rm' ? parseRM(val || '0') : (() => { const p = parseFloat(val || '0'); return p >= 0 && p <= 100 ? Math.round((subtotal * p) / 100) : null })()
-  const presets = merchant.discounts.filter((d) => d.active)
+  const presets = discountsOn(merchant, localDate(new Date().toISOString()))
   return (
     <Modal title="Discount" onClose={onClose}>
       {presets.length > 0 && (
@@ -382,6 +399,24 @@ function PaymentDialog({ merchant, lines, billDiscount, onPay, onClose }: {
       <div className="modal-actions">
         {payments.length > 0 && <button className="secondary" onClick={() => setPayments([])}>Start over</button>}
         <button className="primary" disabled={parseRM(amount) === null} onClick={() => addPayment(parseRM(amount))}>Add payment</button>
+      </div>
+    </Modal>
+  )
+}
+
+function OpenItemDialog({ onAdd, onClose }: { onAdd: (name: string, price: number, qty: number) => void; onClose: () => void }) {
+  const [name, setName] = useState('')
+  const [price, setPrice] = useState('')
+  const [qty, setQty] = useState(1)
+  const p = parseRM(price)
+  return (
+    <Modal title="Open item" onClose={onClose}>
+      <p className="muted small">For something not on the menu. It shows on the receipt and reports as typed.</p>
+      <label>Item name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Special order" /></label>
+      <label>Price each (RM)<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+      <div className="modal-actions spread">
+        <div className="qty"><button onClick={() => setQty(Math.max(1, qty - 1))}>−</button><span>{qty}</span><button onClick={() => setQty(qty + 1)}>+</button></div>
+        <button className="primary" disabled={!name.trim() || !p} onClick={() => onAdd(name.trim(), p!, qty)}>Add {p ? fmt(p * qty) : ''}</button>
       </div>
     </Modal>
   )

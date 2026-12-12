@@ -14,10 +14,12 @@ export function Receipt({ sale, merchant }: { sale: Sale; merchant: Merchant }) 
       {merchant.phone && <div className="r-center">Tel {merchant.phone}</div>}
       {merchant.taxRegNo && <div className="r-center">SST No: {merchant.taxRegNo}</div>}
       {sale.status === 'voided' && <div className="r-center bold void">*** VOIDED ***</div>}
+      {sale.kind === 'refund' && <div className="r-center bold void">*** REFUND ***</div>}
       <hr />
       <div>Receipt: {sale.number}</div>
       <div>{new Date(sale.createdAt).toLocaleString('en-MY')}</div>
       <div>Cashier: {sale.cashierName} · {orderLabel[sale.orderType]}{sale.tableNo ? ` · Table ${sale.tableNo}` : ''}</div>
+      {sale.pax ? <div>Pax: {sale.pax}</div> : null}
       {sale.memberRef && <div>Member: {sale.memberRef}</div>}
       <hr />
       {sale.lines.map((l, i) => (

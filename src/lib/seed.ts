@@ -1,5 +1,6 @@
 import type { Category, Db, Merchant, ModifierGroup, PaymentType, Product, Staff, TableDef } from './types'
 import { JIAK88_MENU, JIAK88_MODIFIERS } from './seed-jiak88'
+import { defaultRoles } from './roles'
 
 const sen = (rm: string | number) => Math.round(Number(rm) * 100)
 
@@ -14,7 +15,7 @@ export const defaultPaymentTypes = (): PaymentType[] => [
 ]
 
 const base = {
-  taxRegNo: '', serviceCharge: 0,
+  taxRegNo: '', serviceCharge: 0, roles: defaultRoles(),
   voidReasons: ['Wrong item keyed in', 'Customer cancelled', 'Item not available', 'Duplicate order'],
 }
 
@@ -29,6 +30,7 @@ const jiak88: Merchant = {
   taxRate: 0,
   taxInclusive: true,
   receiptFooter: 'Thank you! Earn coins with the Jiak88 Reward Wallet.',
+  monthlyTarget: 0,
   paymentTypes: defaultPaymentTypes().filter((p) => p.id !== 'pt-tng' && p.id !== 'pt-duitnow')
     .concat([{ id: 'pt-cheque', name: 'Cheque', kind: 'other', rounding: false, active: true }]),
   discounts: [
@@ -50,6 +52,7 @@ const mart: Merchant = {
   taxRate: 0,
   taxInclusive: true,
   receiptFooter: 'Goods sold are not returnable without receipt.',
+  monthlyTarget: sen(30000),
   paymentTypes: defaultPaymentTypes(),
   discounts: [{ id: 'd-member', name: 'Member 5%', type: 'percent', value: 5, cap: sen(10), categoryIds: [], active: true }],
   presetRemarks: [],
@@ -109,11 +112,12 @@ export function seedDb(): Db {
   const staff: Staff[] = [
     { id: 's-j-owner', merchantId: jiak88.id, name: 'Owner', pin: '1111', role: 'owner' },
     { id: 's-j-cash', merchantId: jiak88.id, name: 'Cashier 1', pin: '2222', role: 'cashier' },
+    { id: 's-j-waiter', merchantId: jiak88.id, name: 'Waiter 1', pin: '3333', role: 'waiter' },
     { id: 's-mart-owner', merchantId: mart.id, name: 'Owner', pin: '1111', role: 'owner' },
     { id: 's-mart-cash', merchantId: mart.id, name: 'Kumar', pin: '2222', role: 'cashier' },
   ]
   return {
-    version: 2, merchants: [jiak88, mart], categories, products, staff, sales: [], counters: {},
+    version: 3, merchants: [jiak88, mart], categories, products, staff, sales: [], counters: {},
     modifierGroups, tables, openOrders: [], tills: [],
   }
 }

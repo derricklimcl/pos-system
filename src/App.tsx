@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useDb, resetDemo } from './lib/store'
 import type { Staff } from './lib/types'
+import { can, roleOf } from './lib/roles'
 import { Login } from './screens/Login'
 import { Sell } from './screens/Sell'
 import { Sales } from './screens/Sales'
@@ -19,14 +20,13 @@ export default function App() {
 
   if (!user || !merchant) return <Login onLogin={(s) => { setUser(s); setTab('sell') }} onReset={resetDemo} />
 
-  const isManager = user.role !== 'cashier'
   const tabs: [Tab, string, boolean][] = [
     ['sell', 'Sell', true],
-    ['till', 'Till', true],
+    ['till', 'Till', can(merchant, user, 'manage_till')],
     ['sales', 'Sales', true],
-    ['products', 'Products', isManager],
-    ['report', 'Day report', isManager],
-    ['settings', 'Settings', isManager],
+    ['products', 'Products', can(merchant, user, 'manage_products')],
+    ['report', 'Day report', can(merchant, user, 'view_reports')],
+    ['settings', 'Settings', can(merchant, user, 'manage_settings')],
   ]
   return (
     <div className="shell">
@@ -38,7 +38,7 @@ export default function App() {
           ))}
         </nav>
         <div className="who">
-          {user.name} <span className="muted">({user.role})</span>
+          {user.name} <span className="muted">({roleOf(merchant, user)?.name ?? user.role})</span>
           <button className="link" onClick={() => setUser(null)}>Log out</button>
         </div>
       </header>

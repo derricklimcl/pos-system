@@ -183,3 +183,17 @@ textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); bor
 .denom { margin: 0; }
 .r-row.bad { color: var(--red); }
 @media (max-width: 700px) { .cat-col { grid-template-columns: 1fr; } .cats { flex-direction: row; overflow-x: auto; position: static; } .cat { flex: none; } }
+.pax { display: flex; align-items: center; gap: 6px; }
+.pax button { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; }
+.pax span:not(.muted) { min-width: 18px; text-align: center; font-weight: 600; }
+.cart-actions { grid-template-columns: 1fr 1fr 1fr; }
+.cart-actions .primary { grid-column: 1 / -1; }
+.progress { background: var(--bg); border-radius: 99px; height: 14px; overflow: hidden; margin: 6px 0; }
+.progress > span { display: block; height: 100%; background: var(--green); }
+.perm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.perm-table th, .perm-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: center; }
+.perm-table td:first-child, .perm-table th:first-child { text-align: left; }
+.perm-table input { width: auto; }
+.scroll { overflow-x: auto; }
+.inline-date { display: flex; align-items: center; gap: 4px; margin: 0; } .inline-date input { width: auto; margin: 0; }
+.order-head { flex-wrap: wrap; } .order-head .segs.tight { flex-wrap: nowrap; }

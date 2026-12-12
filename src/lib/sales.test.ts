@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedDb } from './seed'
-import { addPayInOut, closeTill, completeSale, dayReport, localDate, moveOpenOrder, openTill, saveOpenOrder, SaleError, tillSummary, voidSale } from './sales'
+import { addPayInOut, closeTill, completeSale, dayReport, discountsOn, localDate, monthToDate, moveOpenOrder, openTill, refundSale, salesCsv, saveOpenOrder, SaleError, tillSummary, voidSale } from './sales'
+import { can } from './roles'
 import { computeTotals, lineTotal, presetDiscountAmount } from './cart'
 import { parseRM, fmt } from './money'
 import type { Payment, SaleLine } from './types'
@@ -140,5 +141,49 @@ describe('till', () => {
     d = closeTill(d, till.id, 9000, cashier)
     expect(d.tills[0].countedCash).toBe(9000)
     expect(d.tills[0].expectedCash).toBe(9100)
+  })
+})
+
+describe('SLURP features', () => {
+  it('refunds put stock back, show as negative, and cannot repeat or be voided', () => {
+    const { db, m, cashier, owner, coke, line } = setup()
+    let d = openTill(db, m.id, cashier, 0)
+    const { db: d1, sale } = completeSale(d, { merchant: m, cashier, lines: [line(2)], billDiscount: 0, orderType: 'counter', payments: [cash(600)], pax: 2 })
+    expect(() => refundSale(d1, sale.id, cashier, 'x', cash(0))).toThrow(SaleError)
+    const r = refundSale(d1, sale.id, owner, 'Returned', cash(0))
+    d = r.db
+    expect(r.refund.total).toBe(-600)
+    expect(d.products.find((p) => p.id === coke.id)!.stock).toBe(coke.stock)
+    expect(() => refundSale(d, sale.id, owner, 'again', cash(0))).toThrow(SaleError)
+    expect(() => voidSale(d, sale.id, owner, 'x')).toThrow(SaleError)
+    const rep = dayReport(d, m.id, localDate(sale.createdAt))
+    expect(rep.count).toBe(1)
+    expect(rep.refundCount).toBe(1)
+    expect(rep.net).toBe(0)
+    expect(rep.pax).toBe(2)
+    expect(rep.avgPerPax).toBe(300)
+    expect(tillSummary(d, d.tills[0]).expectedCash).toBe(0)
+  })
+  it('checks role permissions, owners can do everything', () => {
+    const { db, m } = setup()
+    const waiter = db.staff.find((s) => s.role === 'waiter')!
+    const owner = db.staff.find((s) => s.merchantId === m.id && s.role === 'owner')!
+    expect(can(m, waiter, 'give_discounts')).toBe(false)
+    expect(can(m, waiter, 'transfer_tables')).toBe(true)
+    expect(can({ ...m, roles: [] }, owner, 'manage_settings')).toBe(true)
+  })
+  it('offers dated discounts only within their dates', () => {
+    const { m } = setup()
+    const mm = { ...m, discounts: [{ id: 'x', name: 'CNY', type: 'percent' as const, value: 10, cap: 0, categoryIds: [], active: true, from: '2027-02-01', to: '2027-02-15' }] }
+    expect(discountsOn(mm, '2027-01-31')).toHaveLength(0)
+    expect(discountsOn(mm, '2027-02-10')).toHaveLength(1)
+  })
+  it('sums month to date and exports CSV', () => {
+    const { db, m, cashier, line } = setup()
+    const { db: d, sale } = completeSale(db, { merchant: m, cashier, lines: [line(1)], billDiscount: 0, orderType: 'counter', payments: [cash(300)] })
+    expect(monthToDate(d, m.id, localDate(sale.createdAt))).toBe(300)
+    const csv = salesCsv(d, m.id, localDate(sale.createdAt)).split('\n')
+    expect(csv).toHaveLength(2)
+    expect(csv[1]).toContain('Coca Cola Tin')
   })
 })
