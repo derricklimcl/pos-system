@@ -229,10 +229,64 @@ function CloudCard({ merchant, onSetup }: { merchant: Merchant; onSetup: () => v
       <div className="r-row"><span>Signed in as</span><span>{link.role === 'device' ? 'Outlet tablet' : link.role}</span></div>
       <div className="r-row"><span>Last sync</span><span>{link.lastSync ? new Date(link.lastSync).toLocaleString('en-MY') : 'Not yet'}</span></div>
       <div className="r-row"><span>Sales waiting to upload</span><span>{pendingCount(db, merchant.id)}</span></div>
-      {link.lastError && <div className="error small">{link.lastError}</div>}
+      {link.lastError && <div className="error small">{/fetch|network/i.test(link.lastError) ? "Can't reach the internet. Sales are kept on this device and upload when it's back." : link.lastError}</div>}
+      {link.role !== 'device' && <AccountForm />}
       <p className="muted small">{link.role === 'device' ? 'Menu and settings come from the cloud. Changes made here are not uploaded.' : 'Menu and settings changes upload with the next sync.'}</p>
       {!confirm && <button className="link" onClick={() => setConfirm(true)}>Disconnect this device</button>}
       {confirm && <button className="danger" onClick={disconnect}>Disconnect: sales stay on this device and in the cloud</button>}
+    </div>
+  )
+}
+
+/** Owners and managers can change the email and password they sign in to the cloud with. */
+function AccountForm() {
+  const [open, setOpen] = useState<'email' | 'password' | null>(null)
+  const [value, setValue] = useState('')
+  const [again, setAgain] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [current, setCurrent] = useState<string | null>(null)
+  const show = async (which: 'email' | 'password') => {
+    setOpen(which); setValue(''); setAgain(''); setMsg('')
+    const { data } = (await supabase()?.auth.getUser()) ?? { data: { user: null } }
+    setCurrent(data.user?.email ?? null)
+  }
+  const save = async () => {
+    const sb = supabase(); if (!sb) return
+    setBusy(true); setMsg('')
+    const { error } = open === 'email' ? await sb.auth.updateUser({ email: value.trim() }) : await sb.auth.updateUser({ password: value })
+    setBusy(false)
+    if (error) return setMsg(error.message)
+    setMsg(open === 'email'
+      ? 'Check both your old and new inbox and click the confirmation links. The new email works once confirmed.'
+      : 'Password changed. Use the new one next time you sign in.')
+    setValue(''); setAgain('')
+  }
+  const valid = open === 'email' ? /^\S+@\S+\.\S+$/.test(value.trim()) : value.length >= 8 && value === again
+  return (
+    <div className="account">
+      {!open && (
+        <div className="inline-form">
+          <button className="secondary" onClick={() => show('email')}>Change sign-in email</button>
+          <button className="secondary" onClick={() => show('password')}>Change password</button>
+        </div>
+      )}
+      {open && (
+        <div>
+          {current && <p className="muted small">Signed in as {current}</p>}
+          {open === 'email'
+            ? <label>New email<input type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+            : <>
+                <label>New password (8 or more characters)<input type="password" autoComplete="new-password" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+                <label>Type it again<input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></label>
+              </>}
+          {msg && <p className="small">{msg}</p>}
+          <div className="inline-form">
+            <button className="secondary" onClick={() => setOpen(null)}>Close</button>
+            <button className="primary" disabled={busy || !valid} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

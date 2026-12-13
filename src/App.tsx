@@ -14,6 +14,9 @@ import { useCloudSync } from './lib/useCloudSync'
 
 type Tab = 'outlets' | 'sell' | 'till' | 'sales' | 'products' | 'report' | 'settings'
 
+const tabIcon: Record<Tab, string> = { sell: '🛒', till: '💵', sales: '🧾', products: '📦', report: '📊', settings: '⚙️', outlets: '🏬' }
+const shortLabel: Partial<Record<Tab, string>> = { report: 'Report', outlets: 'Outlets' }
+
 export default function App() {
   const db = useDb()
   const [user, setUser] = useState<Staff | null>(null)
@@ -42,7 +45,7 @@ function Shell({ merchantId, user, tab, setTab, onLogout }: { merchantId: string
     <div className="shell">
       <header className="topbar">
         <div className="brand">{merchant.name}</div>
-        <nav>
+        <nav className="top-nav">
           {tabs.filter((t) => t[2]).map(([id, label]) => (
             <button key={id} className={tab === id ? 'tab active' : 'tab'} onClick={() => setTab(id)}>{label}</button>
           ))}
@@ -54,7 +57,7 @@ function Shell({ merchantId, user, tab, setTab, onLogout }: { merchantId: string
           </button>
         )}
         <div className="who">
-          {user.name} <span className="muted">({roleOf(merchant, user)?.name ?? user.role})</span>
+          {user.name} <span className="muted role">({roleOf(merchant, user)?.name ?? user.role})</span>
           <button className="link" onClick={onLogout}>Log out</button>
         </div>
       </header>
@@ -67,6 +70,14 @@ function Shell({ merchantId, user, tab, setTab, onLogout }: { merchantId: string
         {tab === 'settings' && <Settings merchant={merchant} />}
         {tab === 'outlets' && <Outlets />}
       </main>
+      {/* Phones: the same tabs as a bar at the bottom, where the thumb reaches. */}
+      <nav className="bottom-nav">
+        {tabs.filter((t) => t[2]).map(([id, label]) => (
+          <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+            <span className="bn-icon" aria-hidden>{tabIcon[id]}</span>{shortLabel[id] ?? label}
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }

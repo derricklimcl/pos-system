@@ -200,3 +200,62 @@ textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); bor
 .sync { font-size: 13px; padding: 6px 10px; border-radius: 99px; background: #14532d; color: #dcfce7; }
 .sync.warn { background: #78350f; color: #fef3c7; }
 tr.bold td { font-weight: 700; }
+
+/* Phones (Android first): staff carry these, so keep everything in thumb reach. */
+.shell { height: 100dvh; }
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+.bottom-nav, .cart-bar, .sheet-back { display: none; }
+@media (max-width: 600px) {
+  :root { font-size: 16px; }
+  .topbar { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .topbar .brand { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .top-nav, .topbar .who .role { display: none; }
+  .topbar .who { white-space: nowrap; font-size: 14px; }
+  .sync { font-size: 12px; padding: 5px 8px; white-space: nowrap; }
+  .bottom-nav { display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 10px; font-size: 12px; color: var(--muted); min-height: 56px; }
+  .bottom-nav button.active { color: var(--brand); font-weight: 700; }
+  .bn-icon { font-size: 20px; line-height: 1; }
+
+  /* Order screen: menu fills the phone, the order is a sheet opened from the bar at the bottom. */
+  .sell { display: block; position: relative; height: 100%; }
+  .catalog { height: 100%; display: flex; flex-direction: column; padding: 10px 10px 0; overflow: hidden; }
+  .catalog .search-row .secondary { padding: 10px 12px; white-space: nowrap; }
+  .cat-col { display: flex; flex-direction: column; align-items: stretch; flex: 1; min-height: 0; gap: 8px; }
+  .cats { flex-direction: row; overflow-x: auto; position: static; flex: none; padding-bottom: 2px; scrollbar-width: none; }
+  .cat { flex: none; padding: 10px 14px; }
+  .grid-wrap { flex: 1; min-height: 0; overflow: auto; padding-bottom: 10px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .tile { min-height: 92px; padding: 10px; }
+  .cart-bar { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 10px; margin: 0 -10px; padding: 10px 14px 12px; background: var(--ink); color: #fff; text-align: left; flex: none; }
+  .cb-left { display: flex; flex-direction: column; font-size: 13px; } .cb-left span { color: #d6d3d1; }
+  .cb-total { font-size: 22px; font-weight: 700; }
+  .cb-go { grid-column: 1 / -1; background: var(--brand); border-radius: 10px; text-align: center; padding: 12px; font-weight: 700; font-size: 16px; margin-top: 6px; }
+  .cart { display: none; }
+  .cart.open { display: flex; position: fixed; inset: 0; z-index: 5; border: 0; max-height: none; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-back { display: inline-block; padding: 10px 12px; }
+  .order-head { gap: 10px; }
+  .qty button { width: 42px; height: 42px; }
+  .cart-actions { grid-template-columns: 1fr 1fr; }
+  .cart-actions .primary.big { padding: 16px; font-size: 19px; }
+
+  /* Floor plan */
+  .floor { padding: 10px; }
+  .floor-bar .primary { margin-left: 0; width: 100%; padding: 14px; }
+  .tables { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .table-btn .t-name { font-size: 18px; }
+
+  /* Dialogs open from the bottom, with their buttons always visible. */
+  .overlay { align-items: flex-end; padding: 0; }
+  .modal, .modal.wide { max-width: none; border-radius: 16px 16px 0 0; max-height: 92dvh; overflow: auto; padding: 16px 16px 0; }
+  .modal > .modal-actions:last-child { position: sticky; bottom: 0; background: #fff; margin: 14px -16px 0; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .modal-actions button { flex: 1; padding: 14px; }
+  .modal-actions .link { flex: none; }
+
+  .page { padding: 12px; }
+  .table { font-size: 14px; } .table th, .table td { padding: 8px; }
+  .center { margin: 4vh auto; padding: 16px; }
+  .keypad { grid-template-columns: repeat(3, 1fr); max-width: 320px; margin-left: auto; margin-right: auto; }
+  .keypad button { height: 68px; }
+}
+.install-card { margin-top: 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; text-align: left; }

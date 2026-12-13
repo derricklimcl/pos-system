@@ -5,6 +5,7 @@ import { registerMerchant } from '../lib/merchants'
 import { hashPin } from '../lib/cloud'
 import { CloudSetup } from './CloudSetup'
 import { update } from '../lib/store'
+import { useInstallPrompt } from '../lib/install'
 
 const typeLabel = { fnb: 'Food & beverage', retail: 'Retail shop', services: 'Services' }
 
@@ -17,6 +18,7 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
   const [cloudSetup, setCloudSetup] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const merchant = db.merchants.find((m) => m.id === merchantId)
+  const installer = useInstallPrompt()
 
   const press = (k: string) => {
     setError('')
@@ -55,10 +57,16 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
             <span className="muted">Shop, cafe, salon…</span>
           </button>
           <button className="card merchant add" onClick={() => setCloudSetup(true)}>
-            <strong>Set up this tablet from the cloud</strong>
+            <strong>Set up this phone or tablet from the cloud</strong>
             <span className="muted">Download an outlet you already have online</span>
           </button>
         </div>
+        {installer.available && (
+          <div className="card install-card">
+            <span><strong>Install on this device</strong><br /><span className="muted small">Opens like an app from the home screen, full screen, even with no internet.</span></span>
+            <button className="primary" onClick={installer.install}>Install</button>
+          </div>
+        )}
         <p className="muted small">Demo PINs: owner 1111, cashier 2222.
           {' '}<button className="link" onClick={() => { if (confirmReset) { onReset(); setConfirmReset(false) } else setConfirmReset(true) }}>
             {confirmReset ? 'Tap again to clear all demo sales and changes' : 'Reset demo data'}</button></p>

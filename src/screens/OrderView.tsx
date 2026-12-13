@@ -34,7 +34,10 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
   const [editing, setEditing] = useState<number | null>(null)
   const [dialog, setDialog] = useState<'discount' | 'pay' | 'move' | 'open' | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  // Phones: the order slides up over the menu instead of sitting beside it.
+  const [cartOpen, setCartOpen] = useState(false)
   const lines = order.lines
+  const itemCount = lines.reduce((n, l) => n + l.qty, 0)
 
   const setOrder = (o: OpenOrder) => {
     setOrderState(o)
@@ -98,7 +101,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
       <section className="catalog">
         <div className="search-row">
           {onBack && <button className="secondary" onClick={onBack}>← Tables</button>}
-          <input ref={searchRef} className="search" placeholder="Search, or scan a barcode and press Enter" value={query}
+          <input ref={searchRef} className="search" placeholder="Search or scan" value={query}
             onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} />
         </div>
         <div className="cat-col">
@@ -125,10 +128,17 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
             </div>
           </div>
         </div>
+        <button className="cart-bar" onClick={() => setCartOpen(true)}>
+          <span className="cb-left"><strong>{order.tableId ? `Table ${order.label}` : order.label}</strong>
+            <span>{itemCount ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : 'No items yet'}</span></span>
+          <span className="cb-total">{fmt(totals.total)}</span>
+          <span className="cb-go">View order ▲</span>
+        </button>
       </section>
 
-      <aside className="cart">
+      <aside className={cartOpen ? 'cart open' : 'cart'}>
         <div className="order-head">
+          <button className="secondary sheet-back" onClick={() => setCartOpen(false)}>▼ Menu</button>
           <strong>{order.tableId ? `Table ${order.label}` : order.label}</strong>
           {merchant.features.tables && (
             <div className="pax" title="Number of diners">
