@@ -283,4 +283,6 @@ export interface Db {
   cloud: CloudState
   /** Next receipt number per merchant. */
   counters: Record<string, number>
+  /** true when this device holds the sample businesses (Try the demo). */
+  demo?: boolean
 }

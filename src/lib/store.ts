@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Db } from './types'
-import { seedDb } from './seed'
+import { emptyDb, seedDb } from './seed'
 
 // Local-first store: everything is saved on this device, so the till keeps working with no internet.
 // A later version adds cloud sync (Supabase) and an API for other apps; sales carry `synced: false` until then.
@@ -25,7 +25,8 @@ function load(): Db {
       if ((db.version as number) === 3) return { ...db, version: 4, cloud: { links: {}, closedOrders: [] } }
     } catch { /* fall through to seed */ }
   }
-  return seedDb()
+  // The clickable demo opens with sample businesses; the live app starts empty for a new business.
+  return import.meta.env.MODE === 'demo' || import.meta.env.MODE === 'test' ? seedDb() : emptyDb()
 }
 
 let db: Db = load()
@@ -41,6 +42,20 @@ export function update(fn: (d: Db) => Db) {
 }
 
 export function resetDemo() { update(() => seedDb()) }
+/** Load the sample businesses next to any real ones already on this device. */
+export function loadDemo() {
+  update((d) => {
+    const s = seedDb()
+    const have = new Set(d.merchants.map((m) => m.id))
+    const keep = <T extends { merchantId: string }>(xs: T[]) => xs.filter((x) => !have.has(x.merchantId))
+    return {
+      ...d, demo: true,
+      merchants: [...d.merchants, ...s.merchants.filter((m) => !have.has(m.id))],
+      categories: [...d.categories, ...keep(s.categories)], products: [...d.products, ...keep(s.products)],
+      staff: [...d.staff, ...keep(s.staff)], modifierGroups: [...d.modifierGroups, ...keep(s.modifierGroups)], tables: [...d.tables, ...keep(s.tables)],
+    }
+  })
+}
 
 /** Subscribe a component to the store. Derive lists with useMemo, not inside a selector. */
 export function useDb(): Db {

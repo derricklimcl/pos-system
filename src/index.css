@@ -259,3 +259,4 @@ body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
   .keypad button { height: 68px; }
 }
 .install-card { margin-top: 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; text-align: left; }
+.card.merchant.primary-card { border: 2px solid var(--brand); border-style: solid; }

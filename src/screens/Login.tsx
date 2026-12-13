@@ -4,7 +4,8 @@ import type { BusinessType, Staff } from '../lib/types'
 import { registerMerchant } from '../lib/merchants'
 import { hashPin } from '../lib/cloud'
 import { CloudSetup } from './CloudSetup'
-import { update } from '../lib/store'
+import { update, loadDemo } from '../lib/store'
+import { applyTemplate, TEMPLATES } from '../lib/templates'
 import { useInstallPrompt } from '../lib/install'
 
 const typeLabel = { fnb: 'Food & beverage', retail: 'Retail shop', services: 'Services' }
@@ -41,10 +42,13 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
   if (registering) return <Register onDone={(s) => { setRegistering(false); if (s) onLogin(s) }} />
 
   if (!merchant) {
+    const real = db.merchants.length > 0
     return (
       <div className="center">
-        <h1>POS System</h1>
-        <p className="muted">Choose a business. Each business on the platform has its own products, staff and sales.</p>
+        <h1>{real ? 'Choose your business' : 'Welcome'}</h1>
+        <p className="muted">{real
+          ? 'Tap your business, then enter your PIN.'
+          : 'A point of sale for shops, cafes, restaurants and salons. Works on Android phones and tablets, even with no internet.'}</p>
         <div className="merchant-list">
           {db.merchants.map((m) => (
             <button key={m.id} className="card merchant" onClick={() => setMerchantId(m.id)}>
@@ -52,14 +56,20 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
               <span className="muted">{typeLabel[m.businessType]}</span>
             </button>
           ))}
-          <button className="card merchant add" onClick={() => setRegistering(true)}>
-            <strong>+ Register a business</strong>
-            <span className="muted">Shop, cafe, salon…</span>
+          <button className={real ? 'card merchant add' : 'card merchant add primary-card'} onClick={() => setRegistering(true)}>
+            <strong>+ Start a new business</strong>
+            <span className="muted">Takes about a minute.</span>
           </button>
           <button className="card merchant add" onClick={() => setCloudSetup(true)}>
             <strong>Set up this phone or tablet from the cloud</strong>
-            <span className="muted">Download an outlet you already have online</span>
+            <span className="muted">For a business that is already online</span>
           </button>
+          {!db.demo && (
+            <button className="card merchant add" onClick={loadDemo}>
+              <strong>Try the demo</strong>
+              <span className="muted">Sample cafe and mini mart to play with</span>
+            </button>
+          )}
         </div>
         {installer.available && (
           <div className="card install-card">
@@ -67,9 +77,9 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
             <button className="primary" onClick={installer.install}>Install</button>
           </div>
         )}
-        <p className="muted small">Demo PINs: owner 1111, cashier 2222.
+        {db.demo && <p className="muted small">Demo PINs: owner 1111, cashier 2222, waiter 3333.
           {' '}<button className="link" onClick={() => { if (confirmReset) { onReset(); setConfirmReset(false) } else setConfirmReset(true) }}>
-            {confirmReset ? 'Tap again to clear all demo sales and changes' : 'Reset demo data'}</button></p>
+            {confirmReset ? 'Tap again to clear all demo sales and changes' : 'Reset demo data'}</button></p>}
       </div>
     )
   }
@@ -91,26 +101,34 @@ export function Login({ onLogin, onReset }: { onLogin: (s: Staff) => void; onRes
 
 function Register({ onDone }: { onDone: (s: Staff | null) => void }) {
   const [name, setName] = useState('')
-  const [type, setType] = useState<BusinessType>('retail')
+  const [type, setType] = useState<BusinessType>('fnb')
   const [owner, setOwner] = useState('')
   const [pin, setPin] = useState('')
+  const [starter, setStarter] = useState(true)
   const valid = name.trim() && /^\d{4}$/.test(pin)
   const submit = () => {
     let s: Staff | null = null
-    update((d) => { const r = registerMerchant(d, name, type, owner, pin); s = r.owner; return r.db })
+    update((d) => {
+      const r = registerMerchant(d, name, type, owner, pin); s = r.owner
+      return starter ? applyTemplate(r.db, r.owner.merchantId, type) : r.db
+    })
     onDone(s)
   }
+  const sample = TEMPLATES[type].categories.flatMap((c) => c.items.map((i) => i[0])).slice(0, 4).join(', ')
   return (
     <div className="center narrow">
-      <h2>Register a business</h2>
+      <h2>Start a new business</h2>
       <label>Business name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>Type of business
         <select value={type} onChange={(e) => setType(e.target.value as BusinessType)}>
-          <option value="retail">Retail shop</option><option value="fnb">Food & beverage</option><option value="services">Services</option>
+          <option value="fnb">Cafe, restaurant or food stall</option><option value="retail">Shop or mini mart</option><option value="services">Salon or other services</option>
         </select>
       </label>
       <label>Your name<input value={owner} onChange={(e) => setOwner(e.target.value)} /></label>
       <label>Choose a 4-digit owner PIN<input inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+      <p className="muted small">You'll use this PIN to log in on this device. Add staff with their own PINs later in Settings.</p>
+      <label className="check"><input type="checkbox" checked={starter} onChange={(e) => setStarter(e.target.checked)} />
+        Start with a sample menu ({sample}…). Edit or delete it any time in Products.</label>
       <div className="modal-actions">
         <button className="secondary" onClick={() => onDone(null)}>Cancel</button>
         <button className="primary" disabled={!valid} onClick={submit}>Create and log in</button>

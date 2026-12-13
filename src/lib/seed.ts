@@ -117,7 +117,12 @@ export function seedDb(): Db {
     { id: 's-mart-cash', merchantId: mart.id, name: 'Kumar', pin: '2222', role: 'cashier' },
   ]
   return {
-    version: 4, cloud: { links: {}, closedOrders: [] }, merchants: [jiak88, mart], categories, products, staff, sales: [], counters: {},
+    version: 4, demo: true, cloud: { links: {}, closedOrders: [] }, merchants: [jiak88, mart], categories, products, staff, sales: [], counters: {},
     modifierGroups, tables, openOrders: [], tills: [],
   }
+}
+
+/** A fresh device with no businesses yet: the live app starts here. */
+export function emptyDb(): Db {
+  return { version: 4, cloud: { links: {}, closedOrders: [] }, merchants: [], categories: [], products: [], staff: [], sales: [], counters: {}, modifierGroups: [], tables: [], openOrders: [], tills: [] }
 }
