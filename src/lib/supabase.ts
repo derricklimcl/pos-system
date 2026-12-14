@@ -1,4 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+// All POS tables live in the `pos` section of the shared Lezeki Ecosystem database.
+type PosClient = SupabaseClient<any, 'pos', 'pos'>
 import type { Remote } from './cloud'
 
 // Where the cloud database is. Set at build time (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) or on the
@@ -23,15 +26,15 @@ export function setCloudConfig(c: CloudConfig) {
   client = null
 }
 
-let client: SupabaseClient | null = null
-export function supabase(): SupabaseClient | null {
+let client: PosClient | null = null
+export function supabase(): PosClient | null {
   const c = getCloudConfig()
   if (!c) return null
   if (!client) client = createClient(c.url, c.anonKey, { db: { schema: 'pos' }, auth: { persistSession: true, autoRefreshToken: true } })
   return client
 }
 
-export function supabaseRemote(sb: SupabaseClient): Remote {
+export function supabaseRemote(sb: PosClient): Remote {
   const check = (error: { message: string } | null) => { if (error) throw new Error(error.message) }
   return {
     async upsert(table, rows) {

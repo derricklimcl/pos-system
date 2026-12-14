@@ -5,7 +5,7 @@ This app is one of five in the Lezeki Ecosystem: Lezeki (the reward app and wall
 The owner is not technical. Explain outcomes in plain business language and only ask business decisions.
 
 ## One database, one section per app (decided 14 Dec 2026)
-- All apps except Hanpan share ONE Supabase project: **lezeki-pilot** (Singapore region; moves to the Pro plan before real customers). Never create another database or project for an app. The old pos-system project (Sydney) is replaced by lezeki-pilot once the POS data has moved.
+- All apps except Hanpan share ONE Supabase project: **lezeki-pilot** (Singapore region; moves to the Pro plan before real customers). Never create another database or project for an app. The old pos-system project (Sydney) is retired: it never held data, and the POS now uses the `pos` section of lezeki-pilot (14 Dec 2026).
 - Each app has its own locked section (Postgres schema) and its own database role:
   - `shared`: members, merchants, outlets, staff. Owned by the Lezeki code (GitHub `reward-wallet`).
   - `wallet`: coins and points ledger, vouchers, stamps. Owned by the Lezeki code (GitHub `reward-wallet`).
