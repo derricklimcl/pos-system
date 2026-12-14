@@ -27,7 +27,7 @@ let client: SupabaseClient | null = null
 export function supabase(): SupabaseClient | null {
   const c = getCloudConfig()
   if (!c) return null
-  if (!client) client = createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true } })
+  if (!client) client = createClient(c.url, c.anonKey, { db: { schema: 'pos' }, auth: { persistSession: true, autoRefreshToken: true } })
   return client
 }
 
