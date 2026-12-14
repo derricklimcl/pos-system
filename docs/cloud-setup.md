@@ -32,6 +32,19 @@ outlet from anywhere, several tablets in one outlet sharing table orders, and th
    `supabase/snippets/add_outlet_tablet.sql` with its email and outlet name. On each tablet: on the first screen tap
    "Set up this tablet from the cloud", sign in with the tablet account, and pick the outlet.
 
+## Lezeki coins at the till
+
+- Needs the outlet online (Settings > Cloud), and the outlet linked to its Lezeki shop. Lezeki keeps that link
+  (`shared.pos_outlets` in lezeki-pilot); Jiak88 SS15 (`m-jiak88-ss15`) is linked. Ask Lezeki to link another outlet.
+- Find the member: tap **Scan** and hold up the customer's Lezeki code (Lezeki app, My code), or type their phone
+  number and press Enter. A handheld barcode scanner pointed at the code also works.
+- The sale earns the shop's cashback in coins (5% at the pilot shops, more in off-peak hours) on the part paid in
+  money. If the internet is down, the coins are sent when it is back.
+- **Pay with coins**: pick "Lezeki coins" when paying, enter the amount (100 coins = RM1), and the customer
+  approves on their phone. The till waits and records it when approved.
+- Voiding a sale takes back the coins it earned and returns the coins the customer paid with. A sale partly paid
+  with coins is voided, not refunded.
+
 ## Checking the access rules
 
 `scripts/test-db.sh` builds the database on a throwaway local Postgres and checks that a tablet sees only its
