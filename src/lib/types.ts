@@ -184,8 +184,20 @@ export interface Sale {
   cashierName: string
   orderType: OrderType
   tableNo?: string
-  /** Reward wallet member ID or phone, for linking points later. */
+  /** Lezeki member's phone (or what was typed), shown on the receipt. */
   memberRef?: string
+  /** Lezeki coins for this sale: earned when sent, given back on void. */
+  lezeki?: {
+    /** The member as Lezeki knows them: phone, or a scanned code. */
+    member: string
+    name?: string
+    /** Coins earned, once Lezeki confirmed (sent again until then). */
+    earned?: string
+    /** Lezeki was told about the void. */
+    voided?: boolean
+    /** Lezeki refused (e.g. not a member); not retried. */
+    error?: string
+  }
   lines: SaleLine[]
   /** Discount on the whole bill, in sen. */
   billDiscount: Money

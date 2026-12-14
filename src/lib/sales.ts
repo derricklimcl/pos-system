@@ -19,6 +19,8 @@ export interface NewSale {
   orderType: OrderType
   tableNo?: string
   memberRef?: string
+  /** Set when the customer is a Lezeki member and the outlet is online. */
+  lezeki?: Sale['lezeki']
   payments: Payment[]
   /** The open table order this sale settles, which is then closed. */
   openOrderId?: string
@@ -49,6 +51,7 @@ export function completeSale(db: Db, input: NewSale): { db: Db; sale: Sale } {
     orderType: input.orderType,
     tableNo: input.tableNo || undefined,
     memberRef: input.memberRef || undefined,
+    lezeki: input.lezeki,
     discountName: input.discountName,
     pax: input.pax || undefined,
     kind: 'sale',

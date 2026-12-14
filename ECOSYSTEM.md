@@ -26,7 +26,7 @@ The owner is not technical. Explain outcomes in plain business language and only
 
 ## Talk to the wallet only through its fixed functions
 - Apps never read or write tables in the `wallet` or `shared` sections directly. They call a small, fixed set of wallet functions, for example: look up member, get shared profile, issue coins, redeem coins, show balance.
-- While all apps share one database these are database functions. If the wallet later moves to AWS Malaysia, the same functions become its online API under the same names, so other apps barely change.
+- The coin rules live in Lezeki's code (GitHub `reward-wallet`), so these functions are Lezeki's online API. For the POS: `https://lezeki-wallet.vercel.app/api/pos/<function>` with `member`, `earn`, `coins-request`, `coins-status`, `coins-cancel` and `void` (added 15 Dec 2026). The POS sends its tablet's own sign-in token; Lezeki checks it and which outlet the tablet belongs to, and which Lezeki shop that outlet is linked to (`shared.pos_outlets`, kept by Lezeki). If the wallet later moves to AWS Malaysia, the same functions move with it under the same names, so other apps barely change.
 - An app gets a customer's name and phone only after the customer taps Allow on the wallet's share screen (consent under Malaysia's PDPA). Otherwise it gets the member ID only.
 - Outside partner apps get a member ID made only for them, so they cannot match customers across apps.
 - Full sign-in flow: Lezeki Ecosystem Plan, section 1.2.

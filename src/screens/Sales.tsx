@@ -6,6 +6,7 @@ import { localDate, refundSale, SaleError, voidSale } from '../lib/sales'
 import { can } from '../lib/roles'
 import type { PaymentType } from '../lib/types'
 import { Modal } from '../components/Modal'
+import { coinHolds, runLezeki } from '../lib/lezeki'
 import { printReceipt, Receipt } from '../components/Receipt'
 
 export function Sales({ merchant, user }: { merchant: Merchant; user: Staff }) {
@@ -51,20 +52,25 @@ function SaleDetail({ sale, merchant, user, onClose }: { sale: Sale; merchant: M
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const canVoid = can(merchant, user, 'void_sales') && sale.status === 'completed' && sale.kind !== 'refund' && !sale.refundedBy
-  const canRefund = can(merchant, user, 'issue_refunds') && sale.status === 'completed' && sale.kind !== 'refund' && !sale.refundedBy
+  // A refund gives the whole bill back in money, so a bill partly paid with Lezeki coins is voided instead.
+  const paidWithCoins = coinHolds(sale.payments).length > 0
+  const canRefund = can(merchant, user, 'issue_refunds') && sale.status === 'completed' && sale.kind !== 'refund' && !sale.refundedBy && !paidWithCoins
   const doRefund = () => {
     try {
       update((d) => refundSale(d, sale.id, user, reason.trim(), { typeId: via.id, name: via.name, kind: via.kind, rounding: via.rounding, amount: 0 }).db)
       setRefunding(false)
+      void runLezeki(merchant.id)
     } catch (e) { if (e instanceof SaleError) setError(e.message); else throw e }
   }
   const doVoid = () => {
-    try { update((d) => voidSale(d, sale.id, user, reason.trim())); setVoiding(false) } catch (e) { if (e instanceof SaleError) setError(e.message); else throw e }
+    try { update((d) => voidSale(d, sale.id, user, reason.trim())); setVoiding(false); void runLezeki(merchant.id) } catch (e) { if (e instanceof SaleError) setError(e.message); else throw e }
   }
   return (
     <Modal title={`Receipt ${sale.number}`} onClose={onClose}>
       <Receipt sale={sale} merchant={merchant} />
       {sale.refundedBy && <p className="muted">This sale was refunded.</p>}
+      {sale.lezeki && <p className="muted small">{lezekiLine(sale)}</p>}
+      {paidWithCoins && sale.status === 'completed' && <p className="muted small">Paid partly with Lezeki coins: to undo it, void the sale (the coins go back to the customer).</p>}
       {sale.kind === 'refund' && <p className="muted">Refund: {sale.refundReason}</p>}
       {refunding && (
         <div>
@@ -94,4 +100,13 @@ function SaleDetail({ sale, merchant, user, onClose }: { sale: Sale; merchant: M
       </div>
     </Modal>
   )
+}
+
+/** What happened with Lezeki coins for this sale, in plain words. */
+function lezekiLine(sale: Sale) {
+  const z = sale.lezeki!
+  const who = z.name || z.member
+  if (z.error) return `Lezeki (${who}): ${z.error}`
+  if (sale.status === 'voided' || sale.refundedBy) return z.voided ? `Lezeki (${who}): coins for this sale were undone.` : `Lezeki (${who}): undoing the coins, sent when online.`
+  return z.earned ? `Lezeki: ${who} earned ${Number(z.earned).toLocaleString()} coins.` : `Lezeki (${who}): coins will be added when online.`
 }

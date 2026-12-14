@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getDb, update, useDb } from './store'
 import { syncOutlet } from './cloud'
 import { supabase, supabaseRemote } from './supabase'
+import { runLezeki } from './lezeki'
 
 /** Keeps one outlet in sync while it is open: every 30 seconds, when the internet comes back, and when another tablet changes a table. */
 export function useCloudSync(merchantId: string) {
@@ -19,6 +20,7 @@ export function useCloudSync(merchantId: string) {
     try {
       const apply = await syncOutlet(supabaseRemote(sb), getDb(), merchantId)
       update(apply)
+      await runLezeki(merchantId)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       update((d) => ({ ...d, cloud: { ...d.cloud, links: { ...d.cloud.links, [merchantId]: { ...d.cloud.links[merchantId], lastError: msg } } } }))
