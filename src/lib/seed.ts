@@ -29,7 +29,7 @@ const jiak88: Merchant = {
   phone: '',
   taxRate: 0,
   taxInclusive: true,
-  receiptFooter: 'Thank you! Earn coins with the Jiak88 Reward Wallet.',
+  receiptFooter: 'Thank you! Earn coins with Lezeki.',
   monthlyTarget: 0,
   paymentTypes: defaultPaymentTypes().filter((p) => p.id !== 'pt-tng' && p.id !== 'pt-duitnow')
     .concat([{ id: 'pt-cheque', name: 'Cheque', kind: 'other', rounding: false, active: true }]),

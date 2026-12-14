@@ -177,7 +177,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
           ))}
         </div>
         <div className="member">
-          <input placeholder="Reward Wallet member (phone or ID), optional" value={memberRef} onChange={(e) => setMemberRef(e.target.value)} />
+          <input placeholder="Lezeki member (phone or ID), optional" value={memberRef} onChange={(e) => setMemberRef(e.target.value)} />
         </div>
         <div className="sums">
           <div className="r-row"><span>Subtotal</span><span>{fmt(totals.subtotal)}</span></div>

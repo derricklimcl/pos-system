@@ -1,7 +1,8 @@
 # POS System
 
 A point-of-sale app that any business can use: retail shops, cafes and restaurants, and service businesses.
-It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wallet and other apps through an API.
+It is the cashier part of the Lezeki Ecosystem and connects to Lezeki (the reward app and wallet) through Lezeki's wallet
+functions. Ecosystem rules: [ECOSYSTEM.md](ECOSYSTEM.md).
 
 ## What v0.1 does
 
@@ -20,7 +21,7 @@ It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wa
 - **Stock**: deducted on each sale, receive deliveries, stock counts, low-stock warnings.
 - **Day report**: net sales, bills, pax, average per bill and per pax, refunds, payment types, categories, sales by hour, items sold, low stock, monthly target progress, CSV export.
 - **Works offline**: everything is stored on the device.
-- **Reward Wallet hook**: a member phone or ID can be attached to a sale, ready for points once the wallet API exists.
+- **Lezeki hook**: a member phone or ID can be attached to a sale, ready for coins once Lezeki's wallet functions exist.
 
 - **Cloud (optional)**: Supabase database with per-business access rules. Tablets sync sales, tills and shared table
   orders, download the menu, and keep working offline. Owners get an "All outlets" view. See [docs/cloud-setup.md](docs/cloud-setup.md).
@@ -28,7 +29,7 @@ It is the cashier part of the Jiak88 ecosystem and will connect to the Reward Wa
 ## Not yet (planned next)
 
 1. Hosting the app at a web address for the tablets.
-2. Public API and webhooks so the Reward Wallet and other apps can read sales and award points.
+2. Connect to Lezeki's wallet functions so sales with a member issue coins and coins can be spent at the till.
 3. Kitchen order printing, combo meals, member pricing levels.
 4. Direct receipt printer and cash drawer support, LHDN MyInvois e-invoicing, integrated card and QR payments.
 
