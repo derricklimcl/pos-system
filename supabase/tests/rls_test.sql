@@ -1,5 +1,6 @@
 -- Access rule tests. Run: scripts/test-db.sh
 \set ON_ERROR_STOP on
+set search_path = pos, public;
 insert into auth.users values
   ('00000000-0000-0000-0000-000000000001', 'owner@jiak88'),
   ('00000000-0000-0000-0000-000000000002', 'device-ss15'),
@@ -69,7 +70,11 @@ select pg_temp.check('other business sees none of Jiak88', (select count(*) from
 -- Not signed in
 reset request.jwt.claim.sub;
 set role anon;
-select pg_temp.check('anonymous sees nothing', (select count(*) from products) = 0 and (select count(*) from sales) = 0);
+do $$ begin
+  perform count(*) from pos.products;
+  raise exception 'FAILED: visitor reached the pos section';
+exception when insufficient_privilege then raise notice 'ok: visitors cannot reach the pos section at all';
+end $$;
 reset role;
 insert into auth.users values ('00000000-0000-0000-0000-000000000004', 'new@shop');
 set role authenticated;

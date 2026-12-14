@@ -38,7 +38,7 @@ export function useCloudSync(merchantId: string) {
     window.addEventListener('online', on)
     window.addEventListener('offline', off)
     const channel = sb?.channel(`orders-${merchantId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'open_orders', filter: `merchant_id=eq.${merchantId}` }, () => run())
+      .on('postgres_changes', { event: '*', schema: 'pos', table: 'open_orders', filter: `merchant_id=eq.${merchantId}` }, () => run())
       .subscribe()
     return () => {
       clearInterval(timer)

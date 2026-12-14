@@ -13,14 +13,18 @@ outlet from anywhere, several tablets in one outlet sharing table orders, and th
 
 ## One-time setup
 
-1. **Create the Supabase project.** Sign up at supabase.com, then New project. Region: Southeast Asia (Singapore).
-   Plan: Pro, as decided in the plan.
-2. **Create the database.** In the project open SQL Editor, paste everything in
-   `supabase/migrations/20261212000000_init.sql`, and press Run.
-3. **Turn on email sign-in.** Authentication > Sign In / Providers > Email is on by default. Phone login with iSMS
-   can be added later.
-4. **Copy two values** from Project Settings > API: the Project URL and the `anon` public key. These are safe to
-   share; the service role key is not, so never paste that one anywhere.
+1. **The database is lezeki-pilot** (Singapore), shared by all Lezeki Ecosystem apps. The POS keeps its tables in
+   its own locked `pos` section. Do not create another Supabase project for the POS.
+2. **Create the POS section's tables** (already done on lezeki-pilot, 14 Dec 2026). For a new database: run
+   `database/platform/001_sections.sql` from the reward-wallet repo, then paste
+   `supabase/migrations/20261214000000_pos_section.sql` into the SQL Editor and press Run. Then in
+   Integrations > Data API > Settings, add `pos` to the exposed schemas.
+3. **Email sign-in** for owners and tablets is on (Authentication > Sign In / Providers > Email). The Site URL
+   (Authentication > URL Configuration) is the live POS address, so confirmation links open the POS.
+   Customers never use this login: they sign in with Lezeki.
+4. **Two values** connect the POS: the Project URL (in `.env.production`) and the `anon` public key from
+   Project Settings > API Keys, set in Vercel as `VITE_SUPABASE_ANON_KEY`. The service role key must never be
+   pasted anywhere.
 5. **Put the first outlet online.** On the tablet that has the outlet: log in as owner, Settings > Cloud >
    Put this outlet online. Enter the URL and anon key, create the owner account, enter the brand name.
    Do the same for each other outlet, choosing the same brand.
