@@ -17,8 +17,11 @@ The owner is not technical. Explain outcomes in plain business language and only
 - AWS Malaysia is the planned future home of the wallet, if real money or large partners need it. Do not build for AWS now.
 
 ## Lezeki is the hub
-- One login for everyone: phone number with an SMS code (Supabase Auth, codes sent by iSMS). POS staff keep their tablet PIN.
-- `shared.members` holds one member per phone number. Every app stores that member ID on its own records (sales, bookings, staff, players) instead of keeping its own customer list.
+- One login for everyone: Lezeki's own phone login (SMS code through iSMS) in the Lezeki web app. Other apps let
+  customers "Sign in with Lezeki" (OpenID Connect, with a consent screen and a separate customer ID per app).
+  Do not build a separate customer login, and do not use Supabase Auth for customers. POS staff keep their tablet PIN.
+- Lezeki's customer accounts (`app_users`) are the member list. Every app stores the Lezeki member ID it receives
+  on its own records (sales, bookings, staff, players) instead of keeping its own customer list.
 - Never change coin or point balances directly. Only the wallet's own functions issue or redeem, so the ledger rules always apply.
 
 ## Talk to the wallet only through its fixed functions
