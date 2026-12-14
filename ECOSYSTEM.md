@@ -5,7 +5,7 @@ This app is one of five in the Lezeki Ecosystem: Lezeki (the reward app and wall
 The owner is not technical. Explain outcomes in plain business language and only ask business decisions.
 
 ## One database, one section per app (decided 14 Dec 2026)
-- All apps except Hanpan share ONE Supabase project (Pro, Singapore region). Never create another database or project for an app.
+- All apps except Hanpan share ONE Supabase project: **lezeki-pilot** (Singapore region; moves to the Pro plan before real customers). Never create another database or project for an app. The old pos-system project (Sydney) is replaced by lezeki-pilot once the POS data has moved.
 - Each app has its own locked section (Postgres schema) and its own database role:
   - `shared`: members, merchants, outlets, staff. Owned by the Lezeki code (GitHub `reward-wallet`).
   - `wallet`: coins and points ledger, vouchers, stamps. Owned by the Lezeki code (GitHub `reward-wallet`).
@@ -32,7 +32,7 @@ The owner is not technical. Explain outcomes in plain business language and only
 - Give every module a fixed internal key (for example `stall_portal`) and keep the names people see in one labels or settings file, so a rename never touches data or logic.
 
 ## How we work
-- Try every database change on the test project (lezeki-test) first, then on the live project.
+- Until real customers use lezeki-pilot, build and test there. After that, try every database change on the test project (lezeki-test) first, then on lezeki-pilot.
 - One small task per session, tested, then saved with a git commit.
 - Never delete data or tables without asking first.
 - Keep secret keys and database passwords out of the repository.
