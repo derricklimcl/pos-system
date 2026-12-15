@@ -8,6 +8,7 @@ import { can } from '../lib/roles'
 import { uid } from '../lib/id'
 import { Modal } from '../components/Modal'
 import { QrScanner } from '../components/QrScanner'
+import { LezekiVoucher } from '../components/LezekiVoucher'
 import { callLezeki, coinsPayment, LezekiError, runLezeki } from '../lib/lezeki'
 
 /** A Lezeki member found at this till. coins: their balance (100 coins = RM1). */
@@ -39,6 +40,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
   const [memberMsg, setMemberMsg] = useState('')
   const [finding, setFinding] = useState(false)
   const [scanning, setScanning] = useState(false)
+  const [voucherOpen, setVoucherOpen] = useState(false)
   const linked = !!db.cloud.links[merchant.id]
   const [picking, setPicking] = useState<{ product: Product; line?: number } | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
@@ -224,6 +226,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
             </div>
           )}
           {memberMsg && <div className="muted small">{memberMsg}</div>}
+          {linked && <button className="link small" onClick={() => setVoucherOpen(true)}>Use a Lezeki voucher</button>}
         </div>
         <div className="sums">
           <div className="r-row"><span>Subtotal</span><span>{fmt(totals.subtotal)}</span></div>
@@ -276,6 +279,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
       )}
       {dialog === 'pay' && <PaymentDialog merchant={merchant} lines={lines} billDiscount={billDiscount} onClose={() => setDialog(null)} onPay={pay}
         coins={member && linked ? { member, staff: user.name } : null} />}
+      {voucherOpen && <LezekiVoucher merchantId={merchant.id} staff={user.name} onClose={() => setVoucherOpen(false)} />}
       {scanning && <QrScanner title="Scan Lezeki code" onClose={() => setScanning(false)} onResult={(t) => { setScanning(false); void findMember(t) }} />}
     </div>
   )
