@@ -40,10 +40,9 @@ outlet from anywhere, several tablets in one outlet sharing table orders, and th
   number and press Enter. A handheld barcode scanner pointed at the code also works.
 - The sale earns the shop's cashback in coins (5% at the pilot shops, more in off-peak hours) on the part paid in
   money. If the internet is down, the coins are sent when it is back.
-- **Pay with coins**: pick "Lezeki coins" when paying, enter the amount (100 coins = RM1), and the customer
-  approves on their phone. The till waits and records it when approved.
-- Voiding a sale takes back the coins it earned and returns the coins the customer paid with. A sale partly paid
-  with coins is voided, not refunded.
+- Coins are not spent at the till (Derrick, 31 Dec 2026). Customers swap them for vouchers in the Lezeki Store, in the app.
+- Voiding a sale takes back the coins it earned and returns any coins the customer paid with. An older
+  sale partly paid with coins is voided, not refunded.
 
 ## Checking the access rules
 

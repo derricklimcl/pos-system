@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { update, useDb } from '../lib/store'
 import type { ChosenModifier, Merchant, ModifierGroup, OpenOrder, OrderType, Payment, PaymentType, PresetDiscount, Product, Sale, SaleLine, Staff } from '../lib/types'
 import { computeTotals, lineTotal, presetDiscountAmount, sameItem, unitWithMods } from '../lib/cart'
@@ -9,10 +9,10 @@ import { uid } from '../lib/id'
 import { Modal } from '../components/Modal'
 import { QrScanner } from '../components/QrScanner'
 import { LezekiVoucher } from '../components/LezekiVoucher'
-import { callLezeki, coinsPayment, LezekiError, runLezeki } from '../lib/lezeki'
+import { callLezeki, LezekiError, runLezeki } from '../lib/lezeki'
 
-/** A Lezeki member found at this till. coins: their balance (100 coins = RM1). */
-interface Member { phone: string; name: string; coins: number }
+/** A Lezeki member found at this till. Coins are spent on vouchers in the Lezeki Store, not on the bill. */
+interface Member { phone: string; name: string }
 
 const shortCode = (name: string) => name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || name.slice(0, 2)
 
@@ -94,11 +94,11 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
     const t = text.trim()
     if (!t) return
     setMember(null); setMemberMsg('')
-    if (!linked) { setMemberRef(t); return setMemberMsg('Put this outlet online (Settings > Cloud) to use Lezeki coins.') }
+    if (!linked) { setMemberRef(t); return setMemberMsg('Put this outlet online (Settings > Cloud) to give Lezeki coins.') }
     setFinding(true)
     try {
       const r = await callLezeki('member', { posMerchantId: merchant.id, staff: user.name, member: t })
-      setMember({ phone: String(r.phone), name: String(r.name), coins: Number(r.coins) })
+      setMember({ phone: String(r.phone), name: String(r.name) })
       setMemberRef('')
     } catch (e) {
       setMemberRef(t)
@@ -213,7 +213,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
         <div className="member">
           {member ? (
             <div className="member-found">
-              <span><strong>{member.name}</strong> <span className="muted small">Lezeki · {member.coins.toLocaleString()} coins ({fmt(member.coins)})</span></span>
+              <span><strong>{member.name}</strong> <span className="muted small">Lezeki member</span></span>
               <button className="link" onClick={() => { setMember(null); setMemberMsg('') }}>Remove</button>
             </div>
           ) : (
@@ -277,8 +277,7 @@ export function OrderView({ merchant, user, order: initial, autosave, onBack, on
           setDialog(null)
         }} />
       )}
-      {dialog === 'pay' && <PaymentDialog merchant={merchant} lines={lines} billDiscount={billDiscount} onClose={() => setDialog(null)} onPay={pay}
-        coins={member && linked ? { member, staff: user.name } : null} />}
+      {dialog === 'pay' && <PaymentDialog merchant={merchant} lines={lines} billDiscount={billDiscount} onClose={() => setDialog(null)} onPay={pay} />}
       {voucherOpen && <LezekiVoucher merchantId={merchant.id} staff={user.name} onClose={() => setVoucherOpen(false)} />}
       {scanning && <QrScanner title="Scan Lezeki code" onClose={() => setScanning(false)} onResult={(t) => { setScanning(false); void findMember(t) }} />}
     </div>
@@ -411,19 +410,12 @@ function MoveTable({ merchant, order, onMove, onClose }: { merchant: Merchant; o
   )
 }
 
-/** Pseudo payment type for Lezeki coins; only offered when a member was found and the outlet is online. */
-const COINS_TYPE: PaymentType = { id: 'lezeki-coins', name: 'Lezeki coins', kind: 'other', rounding: false, active: true }
-
-function PaymentDialog({ merchant, lines, billDiscount, onPay, onClose, coins }: {
+function PaymentDialog({ merchant, lines, billDiscount, onPay, onClose }: {
   merchant: Merchant; lines: SaleLine[]; billDiscount: number; onPay: (p: Payment[]) => string | null; onClose: () => void
-  coins: { member: Member; staff: string } | null
 }) {
   const types = merchant.paymentTypes.filter((t) => t.active)
   const [payments, setPayments] = useState<Payment[]>([])
   const [type, setType] = useState<PaymentType>(types[0])
-  const [checkout] = useState(() => uid())
-  const [asking, setAsking] = useState<{ holdId: string; coins: number } | null>(null)
-  const spentCoins = payments.filter((p) => p.typeId === COINS_TYPE.id).reduce((s, p) => s + p.amount, 0)
   const [amount, setAmount] = useState('')
   const [ref, setRef] = useState('')
   const [error, setError] = useState('')
@@ -431,58 +423,9 @@ function PaymentDialog({ merchant, lines, billDiscount, onPay, onClose, coins }:
   const paid = payments.reduce((s, p) => s + p.amount, 0)
   const due = Math.max(total - paid, 0)
   const isCash = type.kind === 'cash'
-  const quick = isCash ? [...new Set([due, ...[1000, 2000, 5000, 10000].filter((n) => n > due)])].slice(0, 4)
-    : type.id === COINS_TYPE.id ? [Math.min(due, coins ? Math.max(coins.member.coins - spentCoins, 0) : 0)].filter((n) => n > 0) : [due]
-
-  const record = (p: Payment) => {
-    const next = [...payments, p]
-    setAmount(''); setRef('')
-    if (next.reduce((s, x) => s + x.amount, 0) >= total) {
-      const err = onPay(next)
-      if (err) setError(err)
-    } else setPayments(next)
-  }
-
-  // Lezeki coins: the customer approves on their phone; the till waits and checks every 2 seconds.
-  const isCoins = type.id === COINS_TYPE.id
-  const coinsLeft = coins ? Math.max(coins.member.coins - spentCoins, 0) : 0
-  const askCoins = async (amt: number | null) => {
-    setError('')
-    if (!coins) return
-    if (!amt || amt <= 0) return setError('Enter an amount.')
-    if (amt > due) return setError('Coins cannot be more than the amount due.')
-    if (amt > coinsLeft) return setError(`The customer has ${coinsLeft.toLocaleString()} coins (${fmt(coinsLeft)}).`)
-    try {
-      const r = await callLezeki('coins-request', { posMerchantId: merchant.id, staff: coins.staff, requestId: `${checkout}-${payments.length}`, member: coins.member.phone, coins: String(amt) })
-      setAsking({ holdId: String(r.holdId), coins: amt })
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-  useEffect(() => {
-    if (!asking) return
-    let stop = false
-    const timer = setInterval(async () => {
-      try {
-        const r = await callLezeki('coins-status', { posMerchantId: merchant.id, holdId: asking.holdId })
-        if (stop) return
-        if (r.status === 'captured') { setAsking(null); record(coinsPayment(asking.coins, asking.holdId)) }
-        else if (r.status !== 'pending') { setAsking(null); setError(`The customer did not approve (${String(r.word)}). Take another payment.`) }
-      } catch { /* keep waiting; the connection may be back on the next check */ }
-    }, 2000)
-    return () => { stop = true; clearInterval(timer) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asking])
-  const cancelAsk = async () => {
-    if (!asking) return
-    const holdId = asking.holdId
-    setAsking(null)
-    try { await callLezeki('coins-cancel', { posMerchantId: merchant.id, holdId }) } catch { /* it expires by itself after 5 minutes */ }
-  }
-  const close = () => { void cancelAsk(); onClose() }
+  const quick = isCash ? [...new Set([due, ...[1000, 2000, 5000, 10000].filter((n) => n > due)])].slice(0, 4) : [due]
 
   const addPayment = (amt: number | null) => {
-    if (isCoins) return void askCoins(amt)
     setError('')
     if (!amt || amt <= 0) return setError('Enter an amount.')
     if (!isCash && amt > due) return setError('Only cash can be more than the amount due.')
@@ -495,20 +438,10 @@ function PaymentDialog({ merchant, lines, billDiscount, onPay, onClose, coins }:
   }
 
   return (
-    <Modal title={`Pay ${fmt(total)}`} onClose={close}>
+    <Modal title={`Pay ${fmt(total)}`} onClose={onClose}>
       <div className="pay-types">
-        {types.map((t) => <button key={t.id} className={type.id === t.id ? 'seg active' : 'seg'} disabled={!!asking} onClick={() => setType(t)}>{t.name}</button>)}
-        {coins && <button className={isCoins ? 'seg active' : 'seg'} disabled={!!asking} onClick={() => setType(COINS_TYPE)}>Lezeki coins</button>}
+        {types.map((t) => <button key={t.id} className={type.id === t.id ? 'seg active' : 'seg'} onClick={() => setType(t)}>{t.name}</button>)}
       </div>
-      {isCoins && coins && (
-        <p className="muted small">{coins.member.name} has {coinsLeft.toLocaleString()} coins ({fmt(coinsLeft)}). 100 coins = RM1. The customer approves on their phone in the Lezeki app.</p>
-      )}
-      {asking && (
-        <div className="notice">
-          Waiting for {coins?.member.name} to approve {asking.coins.toLocaleString()} coins ({fmt(asking.coins)}) on their phone…
-          <div className="modal-actions"><button className="secondary" onClick={cancelAsk}>Cancel request</button></div>
-        </div>
-      )}
       {payments.length > 0 && (
         <div className="paid-list">
           {payments.map((p, i) => <div key={i} className="r-row"><span>{p.name}</span><span>{fmt(p.amount)}</span></div>)}
@@ -516,17 +449,17 @@ function PaymentDialog({ merchant, lines, billDiscount, onPay, onClose, coins }:
         </div>
       )}
       <div className="quick">
-        {quick.map((q) => <button key={q} className="secondary" disabled={!!asking} onClick={() => addPayment(q)}>{q === due ? `Exact ${fmt(q)}` : fmt(q)}</button>)}
+        {quick.map((q) => <button key={q} className="secondary" onClick={() => addPayment(q)}>{q === due ? `Exact ${fmt(q)}` : fmt(q)}</button>)}
       </div>
       <label>Other amount (RM)
         <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addPayment(parseRM(amount))} />
       </label>
-      {!isCash && !isCoins && <label>Reference (approval code, optional)<input value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
-      <p className="muted small">{isCoins ? 'Coins are taken only after the customer approves.' : type.rounding ? 'This payment type rounds the bill to the nearest 5 sen.' : 'Take the payment on the terminal first, then record it here.'} To split a bill, enter part of the amount, then pick the next payment type.</p>
+      {!isCash && <label>Reference (approval code, optional)<input value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
+      <p className="muted small">{type.rounding ? 'This payment type rounds the bill to the nearest 5 sen.' : 'Take the payment on the terminal first, then record it here.'} To split a bill, enter part of the amount, then pick the next payment type.</p>
       {error && <div className="error">{error}</div>}
       <div className="modal-actions">
         {payments.length > 0 && <button className="secondary" onClick={() => setPayments([])}>Start over</button>}
-        <button className="primary" disabled={parseRM(amount) === null || !!asking} onClick={() => addPayment(parseRM(amount))}>{isCoins ? 'Ask customer to approve' : 'Add payment'}</button>
+        <button className="primary" disabled={parseRM(amount) === null} onClick={() => addPayment(parseRM(amount))}>Add payment</button>
       </div>
     </Modal>
   )
